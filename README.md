@@ -4,6 +4,8 @@ Research Evidence Assistant turns questions about papers into structured claims 
 
 [Interactive Replay Demo](https://jjoseph1ne.github.io/research-evidence-assistant/)
 
+![The replay workspace showing a recorded encoder comparison and its verification results](assets/replay-workspace.jpg)
+
 ## Quick start
 
 Python 3.12+ and a browser are sufficient for the replay. No packages or credentials are required.
@@ -50,7 +52,7 @@ Rubric-based desk grading found 8 correct claims out of 9 emitted and 4 of 16 re
 
 ## Roadmap
 
-Publish the replay on GitHub Pages after release review. Validate a separate read-only deployment on Render if a Python-hosted demo is needed. Use the four reserved papers for a future independent evaluation and measure human review time before making any productivity claims.
+Use the four reserved papers for a future independent evaluation and measure human review time before making any productivity claims.
 
 See [deployment notes](DEPLOYMENT.md) for hosting and safety boundaries.
 
