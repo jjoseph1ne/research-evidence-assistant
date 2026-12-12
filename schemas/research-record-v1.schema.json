@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.research-evidence-assistant.invalid/schemas/research-record-v1.schema.json",
+  "title": "Research evidence and claim records, v1.0",
+  "oneOf": [{"$ref": "#/$defs/evidence"}, {"$ref": "#/$defs/claim"}],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "evidence": {
+      "type": "object",
+      "required": ["record_type", "schema_version", "evidence_id", "paper_id", "document_version", "source_url", "artifact_sha256", "modality", "original", "original_sha256", "locator", "context", "caption", "extraction"],
+      "properties": {
+        "record_type": {"const": "evidence"}, "schema_version": {"const": "1.0"},
+        "evidence_id": {"type": "string", "pattern": "^ev:[0-9a-f]{24}$"},
+        "paper_id": {"type": "string", "minLength": 1},
+        "document_version": {"type": "string", "minLength": 1},
+        "source_url": {"type": "string", "pattern": "^https://"},
+        "artifact_sha256": {"$ref": "#/$defs/sha256"},
+        "modality": {"enum": ["text", "table", "figure", "video_frame"]},
+        "original": {"type": "object", "oneOf": [
+          {"required": ["text"], "properties": {"text": {"type": "string", "minLength": 1}}, "additionalProperties": false},
+          {"required": ["asset_ref"], "properties": {"asset_ref": {"type": "string", "minLength": 1}}, "additionalProperties": false}
+        ]},
+        "original_sha256": {"$ref": "#/$defs/sha256"},
+        "locator": {"type": "object", "minProperties": 1, "properties": {
+          "section": {"type": "string"}, "page": {"type": "integer", "minimum": 1},
+          "paragraph": {"type": "string"}, "bbox": {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}, {"type": "number"}, {"type": "number"}], "minItems": 4, "maxItems": 4},
+          "timestamp_ms": {"type": "integer", "minimum": 0}
+        }, "additionalProperties": false},
+        "context": {"type": "string"}, "caption": {"type": "string"},
+        "extraction": {"type": "object", "required": ["method", "version"], "properties": {
+          "method": {"type": "string", "minLength": 1}, "version": {"type": "string", "minLength": 1}
+        }, "additionalProperties": false}
+      }, "additionalProperties": false
+    },
+    "claim": {
+      "type": "object",
+      "required": ["record_type", "schema_version", "claim_id", "text", "category", "supporting_evidence_ids", "conflicting_evidence_ids", "scope", "assumptions", "verification_status", "human_approval_status", "revision_history"],
+      "properties": {
+        "record_type": {"const": "claim"}, "schema_version": {"const": "1.0"},
+        "claim_id": {"type": "string", "minLength": 1}, "text": {"type": "string", "minLength": 1},
+        "category": {"enum": ["direct_finding", "interpretation", "cross_paper_inference", "hypothesis"]},
+        "supporting_evidence_ids": {"type": "array", "items": {"type": "string", "pattern": "^ev:"}, "uniqueItems": true},
+        "conflicting_evidence_ids": {"type": "array", "items": {"type": "string", "pattern": "^ev:"}, "uniqueItems": true},
+        "scope": {"type": "string", "minLength": 1},
+        "assumptions": {"type": "array", "items": {"type": "string"}},
+        "verification_status": {"enum": ["unverified", "evidence_checked", "model_audited", "insufficient", "human_verified"]},
+        "human_approval_status": {"enum": ["pending", "accepted", "needs_revision", "rejected"]},
+        "revision_history": {"type": "array", "items": {"type": "object", "required": ["revision", "actor", "timestamp", "rationale"], "properties": {
+          "revision": {"type": "integer", "minimum": 1}, "actor": {"enum": ["system", "model", "human"]},
+          "timestamp": {"type": "string"}, "rationale": {"type": "string"}
+        }, "additionalProperties": false}}
+      }, "additionalProperties": false
+    }
+  }
+}

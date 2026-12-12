@@ -1,0 +1,17 @@
+{
+  "spacetimepilot": {
+    "file": "data/spacetimepilot.html",
+    "url": "https://arxiv.org/html/2512.25075",
+    "title": "SpaceTimePilot"
+  },
+  "bullettime": {
+    "file": "data/bullettime.html",
+    "url": "https://arxiv.org/html/2512.05076",
+    "title": "BulletTime"
+  },
+  "artifixer": {
+    "file": "data/artifixer.html",
+    "url": "https://arxiv.org/html/2603.00492",
+    "title": "ArtiFixer: Enhancing and Extending 3D Reconstruction with Auto-Regressive Diffusion Models"
+  }
+}

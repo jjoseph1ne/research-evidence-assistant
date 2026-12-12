@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Research Evidence Assistant</title>
+  <style>
+    :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#152d31;background:#f5f6f3;font-synthesis:none}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(circle at 85% 0,#e3efec 0,transparent 32%),#f5f6f3}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #80b8aa;outline-offset:2px}
+    .topbar{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 max(28px,calc((100vw - 1260px)/2));background:#fff;border-bottom:1px solid #dde5e1}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:760;letter-spacing:-.025em}.brandmark{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#103f43;color:#d6eee4;font-family:Georgia,serif;font-size:22px}.topmeta{font-size:11px;letter-spacing:.16em;color:#647c7c;font-weight:700}
+    .hero{background:#123b3f;color:#f8f9f4;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:420px;height:420px;border:1px solid #ffffff22;border-radius:50%;right:-50px;top:-220px;box-shadow:0 0 0 70px #ffffff08,0 0 0 140px #ffffff06;pointer-events:none}
+    .hero-inner{max-width:1260px;margin:auto;padding:56px 28px 64px;position:relative;z-index:1}.eyebrow{font-size:11px;font-weight:760;letter-spacing:.2em;color:#a9d5c6;text-transform:uppercase}.hero h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,4.3vw,58px);font-weight:500;line-height:1.1;letter-spacing:-.035em;max-width:760px;margin:17px 0}.hero p{font-size:16px;line-height:1.65;color:#d2e3dc;max-width:660px;margin:0}
+    .workspace{max-width:1260px;margin:-34px auto 54px;padding:0 28px;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,.75fr);gap:22px;position:relative;z-index:2;align-items:start}
+    .panel{background:#fff;border:1px solid #dde6e0;border-radius:18px;box-shadow:0 8px 30px #183c3a0c;margin-bottom:22px;overflow:hidden}.panel-inner{padding:30px}.panel-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}.section-label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#688078;font-weight:800}.panel h2{font-family:Georgia,serif;font-size:26px;font-weight:500;letter-spacing:-.02em;line-height:1.2;margin:6px 0 0}.panel h3{font-size:15px;margin:0}.muted{color:#627673;font-size:13px;line-height:1.55}
+    .pill{display:inline-flex;align-items:center;gap:6px;background:#e4f1ea;color:#28664e;border-radius:999px;padding:7px 11px;font-size:11px;font-weight:750;white-space:nowrap}.pill:before{content:"";width:6px;height:6px;border-radius:50%;background:#32a26f}.pill.fixture{background:#fff4d9;color:#855d1b}.pill.fixture:before{background:#d19b37}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.field-wide{grid-column:1/-1}label{display:block;color:#385350;font-size:12px;font-weight:750;margin:0 0 8px}select,textarea{width:100%;background:#fbfcfa;color:#183c3c;border:1px solid #d5e0da;border-radius:10px;padding:13px 14px;line-height:1.5}select{height:48px}textarea{resize:vertical;min-height:106px}textarea[readonly],select:disabled{background:#f1f4f0;color:#60736b}.hint{margin:16px 0 20px}.action-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+    .primary{background:#d7edce;border:1px solid #c4e2ba;color:#204834;border-radius:10px;padding:12px 20px;font-size:13px;font-weight:800;box-shadow:0 4px 9px #256c4730}.primary:hover{background:#c5e5bb}.primary:disabled{opacity:.6;cursor:wait}.secondary{background:#f1f5f1;border:1px solid #dbe5dd;color:#47625a;border-radius:8px;padding:8px 11px;font-size:12px;font-weight:700}.secondary:hover{background:#e4eee6}.small{padding:7px 10px}.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+    #status.error{color:#ad3f35;font-size:12px}#status[hidden],#result[hidden]{display:none}.result-heading{padding:29px 30px;border-bottom:1px solid #e6ece8;background:linear-gradient(115deg,#f9fcf8,#eef7f2)}.result-heading h2{font-size:25px;margin:6px 0 13px;overflow-wrap:anywhere}.result-tags{display:flex;flex-wrap:wrap;gap:7px}.tag{background:#fff;border:1px solid #d9e6de;border-radius:6px;color:#4a675d;padding:5px 8px;font-size:11px;font-weight:700}
+    .claim-list{padding:24px 30px 4px;display:grid;gap:14px}.claim{border:1px solid #e1e9e3;border-radius:12px;padding:20px;background:#fff}.claim:first-child{border-left:4px solid #6a9f89}.claim:nth-child(2){border-left:4px solid #b2a16e}.claim:nth-child(3){border-left:4px solid #8b99bd}.claim-head{display:flex;gap:12px;align-items:baseline}.claim-number{font-size:11px;font-weight:800;letter-spacing:.12em;color:#87a69a}.claim h3{font-size:16px}.claim p{font-size:14px;line-height:1.75;margin:12px 0 18px}.feedback-line{border-top:1px solid #edf1ed;padding-top:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.feedback-line .muted{margin-left:auto}.feedback-editor{margin-top:13px;padding:14px;background:#f7faf7;border:1px solid #dce7de;border-radius:9px}.feedback-editor textarea{min-height:72px;margin:8px 0 10px;background:#fff}.feedback-editor .row{justify-content:flex-end}.feedback-error{color:#a33b31;font-size:12px;margin-top:8px}.audit{background:#f2f7f4;border-radius:8px;padding:11px 13px;margin:0 0 14px;font-size:12px;color:#49645a;line-height:1.55}.evidence-section{padding:28px 30px 30px}.evidence-head{display:flex;justify-content:space-between;align-items:end;gap:8px;margin-bottom:14px}.evidence-head h3{font-family:Georgia,serif;font-size:21px;font-weight:500}.evidence{border:1px solid #e2e9e4;background:#fafcf9;border-radius:10px;padding:16px;margin:10px 0}.source-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.evidence a{color:#1a6453;font-size:12px;font-weight:800;text-decoration:none}.evidence a:hover{text-decoration:underline}.evidence p{font-size:12px;color:#4d6260;line-height:1.6;max-height:110px;overflow:auto;margin:10px 0 0}a{color:#1a6453}
+    .comparison{padding:25px 30px}.comparison-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.comparison-card{border:1px solid #dfe8e1;border-radius:11px;padding:18px;background:#fbfdfa;min-width:0}.comparison-card h3{margin:0 0 12px}.comparison-card p{font-size:13px;line-height:1.65;overflow-wrap:anywhere}.comparison-card strong{color:#193f38}.comparison-metrics{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}.compare-control{margin-top:14px}.compare-control select{margin-bottom:10px}.compare-control .primary{width:100%}#compareStatus{margin-top:9px}.comparison-note{font-size:12px;color:#6c7d75;line-height:1.5;margin:12px 0 0}
+    .trace-panel{padding:24px 30px 30px;border-top:1px solid #e6ece8;background:#fcfdfa}.trace-list{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:9px}.trace-list li{border-left:3px solid #92b6a4;padding:8px 12px;background:#f3f8f3;border-radius:0 7px 7px 0;color:#405d54;font-size:12px;line-height:1.5}.trace-list strong{color:#173f37}.trace-panel h3{font-family:Georgia,serif;font-size:21px;font-weight:500;margin:5px 0}
+    aside .panel-inner{padding:24px}.sidebar-title{font-family:Georgia,serif;font-size:21px;font-weight:500;margin:0 0 14px}.run{display:block;width:100%;background:#f8faf7;border:1px solid #e2e9e3;border-radius:9px;color:#2d4b45;padding:13px;text-align:left;margin:8px 0;font-size:12px;line-height:1.4}.run:hover{border-color:#9bbdab;background:#f0f7f0}.run-meta{display:block;color:#789089;font-size:10px;margin-top:5px;text-transform:uppercase;letter-spacing:.07em}.note-list{list-style:none;padding:0;margin:0}.note-list li{display:flex;gap:11px;padding:10px 0;border-top:1px solid #edf1ed;font-size:12px;color:#58706a;line-height:1.5}.note-list li:first-child{border-top:0}.note-index{color:#8aa498;font-weight:800}.foot{max-width:1260px;margin:0 auto 30px;padding:0 28px;color:#81918b;font-size:11px;line-height:1.5}
+    .query-list{padding-left:22px;font-size:12px;line-height:1.65;overflow-wrap:anywhere}.consent{display:flex;gap:8px;align-items:flex-start;margin:14px 0;font-weight:500;line-height:1.55}.consent input{margin-top:3px;flex:none}.text-input{width:100%;padding:10px 12px;border:1px solid #d5e0da;border-radius:8px;background:#fff}.candidate{margin:10px 0;padding:15px;border:1px solid #dfe8e1;border-radius:10px;overflow-wrap:anywhere}.candidate h4{margin:0 0 8px;font-size:14px}.candidate p{font-size:12px;line-height:1.6}.candidate details{font-size:12px;line-height:1.65}.library-item{padding:10px 0;border-bottom:1px solid #edf1ed;overflow-wrap:anywhere}button:disabled{opacity:.55;cursor:default}
+    @media(max-width:850px){.workspace{display:block}.hero-inner{padding:43px 24px 63px}.topbar{padding:0 24px}.topmeta{display:none}.comparison-grid{grid-template-columns:1fr}}
+    @media(max-width:520px){.workspace{padding:0 14px;margin-top:-25px}.hero-inner{padding:38px 19px 58px}.topbar{height:58px;padding:0 19px}.hero h1{font-size:34px}.hero p{font-size:13px}.panel-inner,.result-heading{padding:21px}.claim-list{padding:18px 17px 0}.evidence-section{padding:22px 17px}.form-grid{display:block}.form-grid>div{margin-bottom:17px}.panel h2{font-size:24px}.feedback-line .muted{margin-left:0}.foot{padding:0 18px}}
+  </style>
+</head>
+<body>
+  <div class="topbar"><div class="brand"><span class="brandmark">R</span><span>Research Evidence Assistant</span></div><div class="topmeta">IMMERSIVE COMPUTING LAB · RESEARCH WORKSPACE</div></div>
+  <header class="hero"><div class="hero-inner"><div class="eyebrow">A TOOL-USING RESEARCH AGENT</div><h1>从研究问题，<br>到可核查的判断。</h1><p>检索论文原文，拆分方法与实验，保留每一步的来源。你决定哪些判断值得带进下一轮研究。</p></div></header>
+  <main class="workspace">
+    <section class="panel" id="v2Workspace">
+      <div class="panel-inner">
+        <h2>V2 证据与研究结论</h2>
+        <label for="v2Question">原始研究问题</label>
+        <textarea id="v2Question" maxlength="500"></textarea>
+        <label for="v2Concepts">自定义英文检索概念（每行一项，可选）</label>
+        <textarea id="v2Concepts" maxlength="300"></textarea>
+        <label for="v2Paper">本地论文</label><select id="v2Paper"></select>
+        <div class="row">
+          <button id="v2Plan" class="secondary">预览确定性查询</button>
+          <button id="v2Propose" class="secondary">预览模型查询</button>
+          <button id="v2Start" class="primary">创建记录并检查本地证据</button>
+        </div>
+          <label><input id="v2PaidConsent" type="checkbox"> 同意本次操作将公开问题及适用的论文节选发送给 DeepSeek</label>
+        <div id="v2Preview"></div>
+        <label for="v2Run">记录编号</label><input id="v2Run" maxlength="32">
+        <button id="v2Open" class="secondary">读取记录</button>
+        <div id="v2Actions" hidden>
+          <div class="row">
+            <button id="v2Extract" class="secondary">提取量化候选（最多 1 次请求）</button>
+            <button id="v2Review" class="secondary">独立核查（最多 3 次请求）</button>
+            <button id="v2Draft" class="secondary">导出草稿</button>
+            <button id="v2Final" class="secondary">导出已确认结论</button>
+          </div>
+        </div>
+        <p id="v2Status" role="status"></p><div id="v2Result"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="panel"><div class="panel-inner">
+        <div class="panel-top"><div><div class="section-label">00 / DISCOVER</div><h2>发现与管理论文</h2></div><span class="tag">arXiv · 无模型调用</span></div>
+        <label for="discoverQuestion">公开研究问题</label><textarea id="discoverQuestion" maxlength="500" placeholder="How do generative world models decouple camera motion from temporal progression?"></textarea>
+        <label for="concepts" style="margin-top:12px">可选：自定义英文检索概念（每行一个，2–5 个）</label><textarea id="concepts" style="min-height:64px" maxlength="310" placeholder="video diffusion&#10;camera control&#10;temporal control"></textarea>
+        <p class="muted">默认自动规划仅支持相机与时间控制研究；其他主题请填写检索概念。生成计划不会访问外部服务。</p>
+        <div class="row"><button class="secondary" id="planSearch">生成搜索计划</button><button class="secondary" id="reloadLibrary">刷新文献列表</button></div>
+        <div id="searchPlan" hidden class="evidence"><h3>待确认的公开检索式</h3><ol id="queryList" class="query-list"></ol><label class="consent"><input id="queryConsent" type="checkbox"> 我确认可以将以上检索式发送至 arXiv（每组最多 10 篇）</label><button id="executeSearch" class="primary" disabled>搜索论文</button></div>
+        <p id="discoveryStatus" class="muted" role="status" aria-live="polite"></p>
+        <section id="candidateSection" hidden><h3>候选论文 · 摘要筛选</h3><p class="muted" id="searchSummary"></p><div id="candidateList"></div><button id="exportSearch" class="secondary">导出搜索记录 JSON</button></section>
+        <div class="evidence"><h3>直接导入指定版本</h3><p class="muted">仅支持带版本号的 arXiv ID 或 URL；HTML 不可用时不会生成证据，PDF 支持将在下一阶段加入。</p><label for="directPaper">arXiv ID / URL</label><input class="text-input" id="directPaper" maxlength="250" placeholder="2512.05076v2"><label class="consent"><input type="checkbox" id="directConsent"> 确认下载这个公开论文版本，仅供本地研究</label><button class="secondary" id="importDirect" disabled>导入 HTML</button></div>
+        <h3>本地文献库</h3><div id="libraryList" class="muted"></div>
+      </div></div>
+      <div class="panel"><div class="panel-inner">
+        <div class="panel-top"><div><div class="section-label">01 / INVESTIGATE</div><h2>提出研究问题</h2></div><div id="modeNotice" class="pill"></div></div>
+        <div class="form-grid">
+          <div><label for="paper">选择论文</label><select id="paper"></select></div>
+          <div><label for="mode">研究流程</label><select id="mode"><option value="single">单次研究回答</option><option value="reviewed" selected>研究回答 → 整卡核查</option><option value="graph">研究回答 → 三项并行核查</option></select></div>
+          <div class="field-wide"><label for="question">研究问题</label><textarea id="question" maxlength="500">How does SpaceTimePilot evaluate independent animation-time control?</textarea></div>
+        </div>
+        <p id="formHint" class="muted hint">整卡核查至少增加一次模型请求；三项并行核查至少增加三次。回答与反馈只保存在这台电脑。</p>
+        <div class="action-row"><button id="ask" class="primary">开始分析 →</button><span id="status" class="muted" hidden></span></div>
+      </div></div>
+      <div id="result" class="panel" hidden>
+        <div class="result-heading"><div class="section-label">02 / RESEARCH CARD</div><h2 id="resultTitle"></h2><div id="meta" class="result-tags"></div></div>
+        <div id="claims" class="claim-list"></div>
+        <div class="evidence-section"><div class="evidence-head"><div><div class="section-label">TRACEABLE SOURCES</div><h3>检索到的原文</h3></div><span id="sourceCount" class="muted"></span></div><div id="sources"></div></div>
+        <div class="trace-panel"><div class="section-label">AGENT EXECUTION</div><h3>模型与 Python 工具做了什么</h3><p class="muted">模型提出检索词，Python 执行 find_evidence 并把段落编号返回模型。固定样例的过程是预设演示。</p><ol id="traceList" class="trace-list"></ol></div>
+      </div>
+      <div id="comparison" class="panel" hidden><div class="result-heading"><div class="section-label">03 / COMPARE SAVED RUNS</div><h2>同一个问题，两次研究</h2><p id="compareQuestion" class="muted"></p></div><div id="comparisonBody" class="comparison"></div></div>
+    </section>
+    <aside>
+      <div class="panel"><div class="panel-inner"><div class="section-label">YOUR WORKSPACE</div><h2 class="sidebar-title">最近的分析</h2><div id="runs" class="muted">正在读取…</div></div></div>
+      <div class="panel"><div class="panel-inner"><div class="section-label">FAIR REVIEW TEST</div><h2 class="sidebar-title">固定研究卡再核查</h2><p class="muted">选择一条已保存记录。两种核查会读取完全相同的结论与引用，不重新检索论文。实时模式每次都会产生 DeepSeek 请求。</p><label for="sourceRun">研究卡</label><select id="sourceRun"></select><div class="row" style="margin-top:12px"><button id="reviewWhole" class="secondary">整卡核查</button><button id="reviewGraph" class="secondary">三项并行核查</button></div><p id="reviewStatus" class="muted" role="status"></p></div></div>
+      <div class="panel"><div class="panel-inner"><div class="section-label">COMPARE</div><h2 class="sidebar-title">对照已保存的分析</h2><p class="muted">选择同一论文、同一问题的两次运行。对照不会调用模型。</p><div class="compare-control"><label for="leftRun">左侧记录</label><select id="leftRun"></select><label for="rightRun">右侧记录</label><select id="rightRun"></select><button id="compare" class="primary">查看对照 →</button><div id="compareStatus" class="muted" role="status"></div></div></div></div>
+      <div class="panel"><div class="panel-inner"><div class="section-label">READ THE EVIDENCE</div><h2 class="sidebar-title">一张卡，三种内容</h2><ul class="note-list"><li><span class="note-index">01</span><span><strong>论文机制</strong><br>作者具体做了什么</span></li><li><span class="note-index">02</span><span><strong>实验测量</strong><br>作者实际测了什么</span></li><li><span class="note-index">03</span><span><strong>下一步实验</strong><br>我们准备怎样检验问题</span></li></ul></div></div>
+    </aside>
+  </main>
+  <footer class="foot">研究辅助工具 · 演示模式展示固定样例 · 模型核查是第二次判断，仍需阅读原文。</footer>
+  <script>
+    const $=id=>document.getElementById(id);
+    const labels={mechanism:'论文机制',measured:'实验测量',next_step:'下一步实验'};
+    const decisionLabels={accepted:'接受',needs_revision:'需修改',rejected:'拒绝'};
+    const modeLabels={single:'单次研究',reviewed:'整卡核查',graph:'三项并行核查'};
+    let current=null;
+    async function api(path,options={}){const response=await fetch(path,options);const data=await response.json();if(!response.ok)throw Error(data.error||'请求失败');return data}
+    function element(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
+    let discoverySession=null, discoveryReport=null, discoveryBusy=false, fixtureMode=true;
+    const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    function setDiscoveryBusy(value){discoveryBusy=value;$('planSearch').disabled=value;$('reloadLibrary').disabled=value;$('executeSearch').disabled=value||!$('queryConsent').checked||!discoverySession||!!discoveryReport;$('importDirect').disabled=value||!$('directConsent').checked||!$('directPaper').value.trim();$('discoverQuestion').disabled=value;$('concepts').disabled=value;$('queryConsent').disabled=value||!!discoveryReport;$('directPaper').disabled=value;$('directConsent').disabled=value;for(const button of $('candidateList').querySelectorAll('button'))button.disabled=value||button.dataset.locked==='true';}
+    function clearDiscovery(){discoverySession=null;discoveryReport=null;$('searchPlan').hidden=true;$('candidateSection').hidden=true;$('candidateList').replaceChildren();$('queryConsent').checked=false;$('discoveryStatus').textContent='';setDiscoveryBusy(false)}
+    $('discoverQuestion').oninput=clearDiscovery;$('concepts').oninput=clearDiscovery;
+    $('queryConsent').onchange=()=>setDiscoveryBusy(discoveryBusy);$('directConsent').onchange=()=>setDiscoveryBusy(discoveryBusy);$('directPaper').oninput=()=>{$('directConsent').checked=false;setDiscoveryBusy(discoveryBusy)};
+    async function refreshLibrary(selectId){const papers=await api('/api/discovery/library');const list=$('libraryList');list.replaceChildren();const previous=$('paper').value;$('paper').replaceChildren();for(const paper of papers){const row=element('div',undefined,'library-item');row.append(element('strong',paper.title),element('div',`${paper.arxiv_id_versioned||'原有论文'} · ${paper.document_status}`));if(paper.license_notice)row.append(element('div',paper.license_notice));if(paper.coverage)row.append(element('div',paper.coverage));list.append(row);if(!fixtureMode||paper.id==='spacetimepilot'){const option=element('option',paper.title+(paper.arxiv_id_versioned?' · '+paper.arxiv_id_versioned:''));option.value=paper.id;$('paper').append(option)}}if([...$('paper').options].some(o=>o.value===(selectId||previous)))$('paper').value=selectId||previous;}
+    async function discoveryAction(fn){if(discoveryBusy)return;setDiscoveryBusy(true);try{await fn()}catch(error){$('discoveryStatus').textContent=error.message}finally{setDiscoveryBusy(false)}}
+    $('reloadLibrary').onclick=()=>discoveryAction(async()=>{await refreshLibrary();$('discoveryStatus').textContent='文献列表已刷新。'});
+    $('planSearch').onclick=()=>{if(discoveryBusy)return;clearDiscovery();discoveryAction(async()=>{const concepts=$('concepts').value.split(/\n/).map(x=>x.trim()).filter(Boolean);const body={question:$('discoverQuestion').value,limit:10};if(concepts.length)body.concepts=concepts;const result=await post('/api/discovery/plan',body);discoverySession=result.session_id;$('queryList').replaceChildren(...result.plan.queries.map(q=>element('li',q)));$('searchPlan').hidden=false;$('discoveryStatus').textContent='计划已生成；等待公开查询确认。'})};
+    async function importVersion(id,sessionId){await discoveryAction(async()=>{$('discoveryStatus').textContent='正在验证并下载指定版本的 HTML…';const result=await post('/api/discovery/import',{versioned_id:id,session_id:sessionId,approve:true});if(result.report){discoveryReport=result.report;renderCandidates(discoveryReport)}await refreshLibrary(result.paper.id);$('discoveryStatus').textContent='导入成功：'+result.paper.arxiv_id_versioned+(fixtureMode?'。当前固定演示模式只允许原有样例分析；实时模式可分析新论文。':'。已选择该论文，分析需另行点击。');$('directConsent').checked=false;})}
+    $('importDirect').onclick=()=>{if(!discoveryBusy&&$('directConsent').checked)importVersion($('directPaper').value.trim(),null)};
+    function renderCandidates(report){const list=$('candidateList');list.replaceChildren();const labels={direct_candidate:'直接相关候选',method_candidate:'方法相关候选',exclusion_candidate:'建议排除',unassessed:'待人工筛选'};const records=new Map();for(const c of report.source_report.candidates)for(const [id,r] of Object.entries(c.versions))records.set(id,r);$('searchSummary').textContent=`${report.screening.length} 个候选版本 · ${report.source_report.searches.length} 组查询。相关性为摘要规则建议，等待人工决定；不构成全文证据。`;for(const item of report.screening){const record=records.get(item.versioned_id);const block=element('article',undefined,'candidate');block.append(element('h4',item.title),element('span',labels[item.suggestion]||item.suggestion,'tag'),element('p',item.versioned_id+' · '+(record.authors||[]).join(', ')),element('p',item.reason));for(const match of item.matched_text)block.append(element('p','匹配原句：'+match));const details=element('details');details.append(element('summary','查看摘要与来源'),element('p',record.abstract));const link=element('a','打开 arXiv 摘要 ↗');link.href='https://arxiv.org/abs/'+item.versioned_id;link.target='_blank';link.rel='noopener noreferrer';details.append(link);block.append(details);const button=element('button','确认导入此版本','secondary');button.onclick=()=>{if(!discoveryBusy&&window.confirm('确认下载 '+item.versioned_id+' 的公开 HTML，仅用于本地研究？'))importVersion(item.versioned_id,discoverySession)};const state=item.human_decision?.decision;button.dataset.locked=String(state==='exclude'||state==='imported');if(state==='imported')button.textContent='已导入';const controls=element('div',undefined,'row');controls.append(button);if(state!=='imported'){const decision=element('button',state==='exclude'?'撤销排除':'排除并记录理由','secondary');decision.onclick=()=>{const excluded=state==='exclude';const reason=excluded?'':window.prompt('请输入排除理由');if(reason===null)return;discoveryAction(async()=>{const result=await post('/api/discovery/decision',{session_id:discoverySession,versioned_id:item.versioned_id,decision:excluded?'pending':'exclude',reason});discoveryReport=result.report;renderCandidates(discoveryReport);$('discoveryStatus').textContent='人工筛选决定已保存。'})};controls.append(decision)}if(state==='exclude')block.append(element('p','人工排除：'+item.human_decision.reason));block.append(controls);list.append(block)}$('candidateSection').hidden=false;}
+    $('executeSearch').onclick=()=>{if(!$('queryConsent').checked||!discoverySession)return;discoveryAction(async()=>{$('discoveryStatus').textContent='正在依次查询 arXiv…';const result=await post('/api/discovery/search',{session_id:discoverySession,approve_public_query:true});discoveryReport=result.report;renderCandidates(discoveryReport);$('discoveryStatus').textContent='搜索记录已保存到本地 reports/discovery_sessions/。'})};
+    $('exportSearch').onclick=()=>{if(!discoveryReport)return;const blob=new Blob([JSON.stringify(discoveryReport,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=element('a');a.href=url;a.download='phase1a_planned_search.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+    let v2Config, v2Plan, v2Busy = false;
+    async function v2Call(action, body) {
+      return api('/api/v2/' + action, {method:'POST', headers:{
+        'Content-Type':'application/json', 'X-Research-CSRF':v2Config.csrf
+      }, body:JSON.stringify(body)});
+    }
+    function v2Action(fn) {
+      return async () => {
+        if (v2Busy || !v2Config) return;
+        v2Busy = true;
+        $('v2Status').textContent = '处理中…';
+        try { await fn(); $('v2Status').textContent = v2Config.fixture ? '本地演示 / 测试数据' : '操作已完成'; }
+        catch (error) { $('v2Status').textContent = error.message; }
+        finally { v2Busy = false; }
+      };
+    }
+    async function v2Library() {
+      const papers = await api('/api/discovery/library');
+      $('v2Paper').replaceChildren(...papers.map(p => {
+        const option = element('option', p.title);
+        option.value = p.id;
+        return option;
+      }));
+    }
+    function v2Paid() {
+      if (v2Config.mock_model) return true;
+      if (!$('v2PaidConsent').checked) throw Error('请确认本次公开输入及请求预算。');
+      $('v2PaidConsent').checked = false;
+      return true;
+    }
+    $('v2Question').oninput = $('v2Concepts').oninput = () => {
+      v2Plan = null;
+      $('v2Preview').replaceChildren();
+      $('v2PaidConsent').checked = false;
+    };
+    function v2Preview(planner) {
+      return v2Action(async () => {
+        const question = $('v2Question').value;
+        const concepts = $('v2Concepts').value.split('\n').map(x => x.trim()).filter(Boolean);
+        const plan = await v2Call('plan', {question, planner, ...(concepts.length && planner === 'deterministic' ? {concepts} : {}),
+          approve_paid_public_input:planner === 'model' && v2Paid()});
+        if ($('v2Question').value !== question) return;
+        v2Plan = plan;
+        const target = $('v2Preview');
+        const list = element('ul');
+        list.append(...plan.plan.queries.map(query => element('li', query)));
+        const consent = element('input');
+        consent.type = 'checkbox';
+        const label = element('label');
+        label.append(consent, document.createTextNode(' 我确认检索范围和以上公开查询'));
+        const button = element('button', '执行已确认的 arXiv 查询', 'secondary');
+        target.replaceChildren(element('p', question), list, label, button);
+        button.onclick = v2Action(async () => {
+          if (!consent.checked || v2Plan !== plan) throw Error('请确认当前查询。');
+          const {report} = await v2Call('search', {...{session_id:plan.session_id, plan_hash:plan.plan_hash},
+            approve_public_query:true});
+          for (const item of report.screening) {
+            const card = element('div', undefined, 'candidate');
+            const add = element('button', '确认下载此公开版本到本地', 'secondary');
+            const exclude = element('button', '排除此版本', 'secondary');
+            const reason = element('input');
+            reason.placeholder = '排除理由';
+            reason.maxLength = 500;
+            add.onclick = v2Action(async () => {
+              const result = await v2Call('import', {session_id:plan.session_id,
+                versioned_id:item.versioned_id, approve:true});
+              await v2Library();
+              $('v2Paper').value = result.paper.id;
+              add.disabled = exclude.disabled = true;
+              add.textContent = '已导入';
+            });
+            exclude.onclick = v2Action(async () => {
+              await v2Call('screen', {session_id:plan.session_id, versioned_id:item.versioned_id,
+                decision:'exclude', reason:reason.value});
+              add.disabled = exclude.disabled = true;
+              exclude.textContent = '已排除';
+            });
+            const metadata = report.source_report.candidates.find(c => c.versions[item.versioned_id])?.versions[item.versioned_id];
+            card.append(element('strong', item.title + ' · ' + item.versioned_id),
+              element('p', item.reason), element('p', metadata?.abstract || ''), add, reason, exclude);
+            target.append(card);
+          }
+          button.disabled = true;
+        });
+      });
+    }
+    $('v2Plan').onclick = v2Preview('deterministic');
+    $('v2Propose').onclick = v2Preview('model');
+    const v2Id = () => $('v2Run').value;
+    async function v2Render(id) {
+      const run = await v2Call('get', {run_id:id});
+      $('v2Actions').hidden = false;
+      const target = $('v2Result');
+      target.replaceChildren(element('h3', run.paper_title),
+        element('p', run.question), element('p', run.document_version));
+      const inspection = run.inspections.at(-1);
+      if (inspection) {
+        const details = element('details');
+        details.append(element('summary', '检索范围和原文节选'),
+          element('p', '未匹配分组 · ' + (inspection.unmatched_buckets.join(', ') || '无')));
+        for (const item of inspection.evidence) {
+          const link = element('a', item.id);
+          if (item.url.startsWith('https://arxiv.org/')) link.href = item.url;
+          details.append(link, element('p', item.text + (item.truncated ? ' ［已截断］' : '')));
+        }
+        target.append(details);
+      }
+      for (const event of run.events.filter(e => e.type.startsWith('extraction'))) {
+        if (event.missing_evidence?.length || event.error) target.append(element('p',
+          event.error ? '提取不可用 · ' + event.error : '缺少证据 · ' + event.missing_evidence.join('、')));
+      }
+      for (const candidate of run.candidates) {
+        const c = candidate.claim, q = candidate.structured;
+        const card = element('section', undefined, 'claim');
+        card.append(element('h4', q.metric + ' · ' + q.task),
+          element('p', q.baseline + ' (' + q.baseline_value + ') → ' + q.configuration +
+            ' (' + q.result_value + ') · ' + q.unit), element('blockquote', q.quote),
+          element('p', c.human_approval_status + ' · ' + c.verification_status));
+        const details = element('details');
+        details.append(element('summary', '核查理由、竞争证据和人工记录'),
+          element('pre', JSON.stringify({reviews:candidate.reviews.map(({raw_review,...r})=>r),
+            objections:candidate.objections, history:c.revision_history}, null, 2)));
+        details.lastElementChild.style.whiteSpace = 'pre-wrap';
+        card.append(details);
+        const reason = element('textarea');
+        reason.placeholder = '人工决定的理由';
+        reason.maxLength = 1000;
+        card.append(reason);
+        for (const [decision, label] of Object.entries(decisionLabels)) {
+          const button = element('button', label, 'secondary small');
+          button.onclick = v2Action(async () => {
+            await v2Call('decision', {run_id:id, claim_id:c.claim_id, decision, reason:reason.value});
+            await v2Render(id);
+          });
+          card.append(button);
+        }
+        const editor = element('details');
+        const fields = element('textarea');
+        fields.value = JSON.stringify(Object.fromEntries(
+          ['metric','baseline','configuration','task','baseline_value','result_value','unit','source_id','quote']
+            .map(key => [key, q[key]])), null, 2);
+        const revise = element('button', '保存新版本并重新核查', 'secondary');
+        revise.onclick = v2Action(async () => {
+          await v2Call('revise', {run_id:id, claim_id:c.claim_id, changes:JSON.parse(fields.value), reason:reason.value});
+          await v2Render(id);
+        });
+        editor.append(element('summary', '修订结构化结论'), fields, revise);
+        card.append(editor);
+        target.append(card);
+      }
+    }
+    $('v2Start').onclick = v2Action(async () => {
+      const run = await v2Call('start', {question:$('v2Question').value, paper:$('v2Paper').value});
+      $('v2Run').value = run.id;
+      await v2Call('inspect', {run_id:run.id});
+      await v2Render(run.id);
+    });
+    $('v2Open').onclick = v2Action(() => v2Render(v2Id()));
+    for (const [id, action] of [['v2Extract','extract'],['v2Review','review']]) {
+      $(id).onclick = v2Action(async () => {
+        const run_id = v2Id();
+        await v2Call(action, {run_id, approve_paid_public_input:v2Paid()});
+        await v2Render(run_id);
+      });
+    }
+    for (const [id, final] of [['v2Draft',false],['v2Final',true]]) {
+      $(id).onclick = v2Action(async () => {
+        const result = await v2Call('export', {run_id:v2Id(), final});
+        const url = URL.createObjectURL(new Blob([JSON.stringify(result,null,2)], {type:'application/json'}));
+        const link = element('a');
+        link.href = url;
+        link.download = result.export_type + '.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    }
+    (async () => {
+      v2Config = await api('/api/v2/config');
+      await v2Library();
+      $('v2Status').textContent = v2Config.fixture ? '本地演示模式' : '';
+      if (v2Config.fixture && !v2Config.mock_model) {
+        for (const id of ['v2Propose','v2Extract','v2Review']) $(id).disabled = true;
+      }
+    })().catch(error => $('v2Status').textContent = error.message);
+
+    async function loadRuns(){const runs=await api('/api/runs');const box=$('runs');box.replaceChildren();const left=$('leftRun'),right=$('rightRun');const oldLeft=left.value,oldRight=right.value;const source=$('sourceRun'),oldSource=source.value;left.replaceChildren();right.replaceChildren();source.replaceChildren();if(!runs.length){box.textContent='还没有记录。先从左侧开始一次研究。';return}for(const run of runs){const button=element('button',run.question,'run');button.append(element('span',`${run.paper}  /  ${modeLabels[run.mode]||run.mode}  /  ${run.fixture?'固定演示':'实时'}`,'run-meta'));button.onclick=async()=>render(await api('/api/runs/'+run.id));box.append(button);for(const select of [left,right,source]){const option=element('option',`${modeLabels[run.mode]||run.mode} · ${run.fixture?'演示':'实时'} · ${run.question.slice(0,46)}`);option.value=run.id;select.append(option)}}const pair=runs.flatMap(a=>runs.filter(b=>b.id!==a.id&&b.paper===a.paper&&b.question===a.question).map(b=>[a,b]))[0];source.value=oldSource&&runs.some(r=>r.id===oldSource)?oldSource:runs[0].id;left.value=oldLeft&&runs.some(r=>r.id===oldLeft)?oldLeft:(pair?.[0].id||runs[0].id);right.value=oldRight&&runs.some(r=>r.id===oldRight)?oldRight:(pair?.[1].id||runs[0].id);$('compareStatus').textContent=pair?'':'还没有同一问题的两条记录。'}
+    function renderComparison(result){$('comparison').hidden=false;$('compareQuestion').textContent=`${result.paper_title} · ${result.question}`;const body=$('comparisonBody');body.replaceChildren();const grid=element('div',undefined,'comparison-grid');for(const [side,label] of [[result.left,'左侧'],[result.right,'右侧']]){const card=element('div',undefined,'comparison-card');card.append(element('h3',`${label} · ${modeLabels[side.mode]||side.mode}`));const metrics=element('div',undefined,'comparison-metrics');for(const value of [side.fixture?'固定演示':'DeepSeek 实时',`${side.latency_seconds}s`,`${side.query_count} 个检索词`,`${side.source_count} 条引用`,`${side.reviewer_branches} 条核查分支`,side.review_status==='completed'?'已独立核查':side.review_status==='fixture'?'模拟核查':'未核查'])metrics.append(element('span',value,'tag'));card.append(metrics);for(const [field,title] of Object.entries(labels)){const p=element('p');p.append(element('strong',title+'：'),document.createTextNode(side.card[field]));card.append(p);if(side.audit?.[field])card.append(element('div',`${side.audit[field].status} · ${side.audit[field].reason}`,'audit'))}const cited=element('p',`引用段落：${side.sources.map(s=>s.id).join('、')||'无'}`,'muted');card.append(cited);grid.append(card)}const caveat=result.fixed_card_pair?'两侧核查使用完全相同的研究卡和引用；这里只比较核查结果与核查耗时，仍需多题和人工标注评估质量。':result.left.fixture!==result.right.fixture?'当前一侧是固定演示，另一侧是实时模型输出；两者的耗时和检索数量不能用于性能比较。':'单次运行的耗时受服务状态影响，不能单凭一次判断哪种流程更好。';body.append(grid,element('p',`${result.same_card?'两侧研究卡和引用相同。':'两侧研究卡或引用不同。'}共同引用：${result.shared_source_ids.join('、')||'无'}。${caveat}`,'comparison-note'));$('comparison').scrollIntoView({behavior:'smooth',block:'start'})}
+    async function reviewExisting(mode){const status=$('reviewStatus'),buttons=[$('reviewWhole'),$('reviewGraph')];buttons.forEach(b=>b.disabled=true);status.textContent='正在核查已保存的研究卡…';try{const record=await api('/api/review-saved',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source_id:$('sourceRun').value,mode})});render(record);await loadRuns();status.textContent='已保存固定研究卡核查；可以再运行另一种流程并对照。'}catch(error){status.textContent=error.message}finally{buttons.forEach(b=>b.disabled=false)}}
+    $('reviewWhole').onclick=()=>reviewExisting('reviewed');$('reviewGraph').onclick=()=>reviewExisting('graph');
+    $('compare').onclick=async()=>{const status=$('compareStatus');status.textContent='正在读取记录…';try{const result=await api('/api/compare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({left_id:$('leftRun').value,right_id:$('rightRun').value})});renderComparison(result);status.textContent='对照已生成'}catch(error){status.textContent=error.message}};
+    function render(record,scroll=true){current=record;$('result').hidden=false;$('resultTitle').textContent=record.question;
+      const meta=$('meta');meta.replaceChildren();for(const value of [record.paper_title,modeLabels[record.mode]||record.mode,record.fixture?'固定样例':'DeepSeek 实时',`${record.latency_seconds}s`,`${record.queries.length} 次检索`,`${record.reviewer_branches??({single:0,reviewed:1,graph:3}[record.mode]||0)} 条核查分支`])meta.append(element('span',value,'tag'));
+      const claims=$('claims');claims.replaceChildren();
+      for(const [index,[field,title]] of Object.entries(labels).entries()){
+        const section=element('section',undefined,'claim');const head=element('div',undefined,'claim-head');head.append(element('span',String(index+1).padStart(2,'0'),'claim-number'),element('h3',title));section.append(head,element('p',record.card[field]));
+        if(record.audit){const item=record.audit[field];section.append(element('div',`${record.fixture?'演示流程':'模型核查'} · ${item.status} · ${item.reason}`,'audit'))}
+        const row=element('div',undefined,'feedback-line');const existing=record.feedback[field];const error=element('div',undefined,'feedback-error');
+        async function saveDecision(decision,note){try{const saved=await api('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:record.id,field,decision,note})});render(saved,false)}catch(exc){error.textContent=exc.message}}
+        for(const [decision,label] of Object.entries(decisionLabels)){const button=element('button',label,'secondary small');button.onclick=()=>{error.textContent='';const prior=section.querySelector('.feedback-editor');if(prior)prior.remove();if(decision==='accepted'){saveDecision(decision,'');return}const editor=element('div',undefined,'feedback-editor');const editorLabel=element('label',`标记为「${label}」：补充原因（可留空）`);const note=document.createElement('textarea');note.maxLength=1000;note.placeholder='写下需要修改或拒绝的原因';note.value=existing?.note||'';const actions=element('div',undefined,'row');const cancel=element('button','取消','secondary small');cancel.onclick=()=>editor.remove();const save=element('button','保存反馈','primary small');save.onclick=()=>saveDecision(decision,note.value);actions.append(cancel,save);editor.append(editorLabel,note,actions);section.append(editor);note.focus()};row.append(button)}
+        if(existing)row.append(element('span',`已标记：${decisionLabels[existing.decision]}${existing.note?' · '+existing.note:''}`,'muted'));section.append(row,error);claims.append(section)
+      }
+      $('sourceCount').textContent=`${record.sources.length} 条原文`;
+      const sources=$('sources');sources.replaceChildren();for(const source of record.sources){const block=element('div',undefined,'evidence');const top=element('div',undefined,'source-top');const link=element('a',`${source.id} ↗`);link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';top.append(link,element('span','ARXIV SOURCE','section-label'));block.append(top,element('p',source.text));sources.append(block)}
+      const trace=$('traceList');trace.replaceChildren();if(record.trace?.length){for(const step of record.trace){const item=element('li');const title=step.type==='tool_request'?'模型请求工具：':'Python 工具返回：';item.append(element('strong',title),document.createTextNode(step.type==='tool_request'?`第 ${step.turn} 轮 · find_evidence(${step.query})`:`第 ${step.turn} 轮 · ${step.source_ids.length} 条段落：${step.source_ids.join('、')||'无匹配'}`));trace.append(item)}}else{trace.append(element('li',record.queries?.length?`旧记录只保存了检索词：${record.queries.join('、')}。逐次工具返回未记录。`:'这条记录没有工具执行轨迹。'))}
+      if(scroll)$('result').scrollIntoView({behavior:'smooth',block:'start'})
+    }
+    $('ask').onclick=async()=>{const button=$('ask');button.disabled=true;$('status').hidden=false;$('status').textContent='正在检索和分析…';$('status').className='muted';try{const record=await api('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:$('question').value,paper:$('paper').value,mode:$('mode').value})});render(record);await loadRuns();$('status').textContent='分析已保存'}catch(error){$('status').textContent=error.message;$('status').className='error'}finally{button.disabled=false}};
+    (async()=>{try{const config=await api('/api/config');fixtureMode=config.fixture;$('modeNotice').textContent=config.fixture?'固定样例 · 免费':'DeepSeek 实时';$('modeNotice').className='pill'+(config.fixture?' fixture':'');for(const paper of config.papers){if(config.fixture&&paper.id!=='spacetimepilot')continue;const option=element('option',paper.title);option.value=paper.id;$('paper').append(option)}if(config.fixture){$('question').value=config.fixture_question;$('question').readOnly=true;$('paper').disabled=true;$('formHint').textContent='固定样例使用已保存的论文段落，不调用 DeepSeek。切换到实时模式后可以提出自己的问题。'}await refreshLibrary();await loadRuns()}catch(error){$('status').hidden=false;$('status').textContent=error.message;$('status').className='error'}})();
+  </script>
+</body>
+</html>

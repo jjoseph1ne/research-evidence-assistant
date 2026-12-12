@@ -1,0 +1,323 @@
+[
+  {
+    "id": "R1",
+    "paper": "4LC",
+    "question": "How does the direct readout encoder ablation compare translation error?",
+    "emptyReason": "ambiguous_scope",
+    "clarification": "awaiting_user",
+    "evidence": [
+      {
+        "id": "S4.SS4.SSS0.Px1.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS4.SSS0.Px1.p1.1"
+      },
+      {
+        "id": "S4.SS3.SSS0.Px2.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS3.SSS0.Px2.p1.1"
+      },
+      {
+        "id": "S4.SS4.SSS0.Px2.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS4.SSS0.Px2.p1.1",
+        "summary": "Encoder composition ablation with translation errors for the two-encoder and four-encoder settings."
+      },
+      {
+        "id": "A1.SS3.SSS0.Px4.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#A1.SS3.SSS0.Px4.p1.1"
+      },
+      {
+        "id": "S3.SS3.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS3.p1.1"
+      },
+      {
+        "id": "S3.SS3.p1.2",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS3.p1.2"
+      },
+      {
+        "id": "S3.SS4.SSS0.Px1.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS4.SSS0.Px1.p1.1"
+      },
+      {
+        "id": "S3.SS2.SSS0.Px2.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS2.SSS0.Px2.p1.1"
+      },
+      {
+        "id": "A1.T6.4",
+        "url": "https://arxiv.org/html/2610.17625v1#A1.T6.4"
+      },
+      {
+        "id": "A1.T7.4",
+        "url": "https://arxiv.org/html/2610.17625v1#A1.T7.4"
+      },
+      {
+        "id": "S4.T5.4.1.4.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.T5.4.1.4.1"
+      },
+      {
+        "id": "S4.T5.4.1.5.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.T5.4.1.5.1"
+      }
+    ],
+    "claims": []
+  },
+  {
+    "id": "R2",
+    "paper": "4LC",
+    "question": "Under direct readout, how does changing the encoder composition affect translation error?",
+    "emptyReason": "none",
+    "clarification": "not_needed",
+    "evidence": [
+      {
+        "id": "S4.SS3.SSS0.Px2.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS3.SSS0.Px2.p1.1"
+      },
+      {
+        "id": "S4.SS4.SSS0.Px2.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS4.SSS0.Px2.p1.1",
+        "summary": "Encoder composition ablation with translation errors for the two-encoder and four-encoder settings."
+      },
+      {
+        "id": "S3.SS3.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS3.p1.1"
+      },
+      {
+        "id": "S4.SS3.SSS0.Px1.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS3.SSS0.Px1.p1.1"
+      },
+      {
+        "id": "S3.SS4.SSS0.Px1.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS4.SSS0.Px1.p1.1"
+      },
+      {
+        "id": "S3.SS3.p1.2",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS3.p1.2"
+      },
+      {
+        "id": "S3.SS2.SSS0.Px1.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS2.SSS0.Px1.p1.1"
+      },
+      {
+        "id": "S4.SS4.SSS0.Px1.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS4.SSS0.Px1.p1.1"
+      },
+      {
+        "id": "A1.T6.4",
+        "url": "https://arxiv.org/html/2610.17625v1#A1.T6.4"
+      },
+      {
+        "id": "S4.T5.4.1.4.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.T5.4.1.4.1"
+      },
+      {
+        "id": "S4.T5.4.1.5.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.T5.4.1.5.1"
+      },
+      {
+        "id": "A1.T7.4",
+        "url": "https://arxiv.org/html/2610.17625v1#A1.T7.4"
+      }
+    ],
+    "claims": [
+      {
+        "fields": {
+          "metric": "translation error",
+          "configuration": "Combining all four",
+          "baseline": "FLUX.2 VAE combined with V-JEPA 2.1",
+          "baseline_value": "0.112",
+          "result_value": "0.101",
+          "unit": "not_reported",
+          "source_id": "S4.SS4.SSS0.Px2.p1.1"
+        },
+        "reviewStatus": "uncertain_requires_review",
+        "humanStatus": "pending",
+        "direction": "no_reversal_detected",
+        "checks": {
+          "metric": "supported",
+          "baseline_mapping": "supported",
+          "result_mapping": "supported",
+          "task_scope": "uncertain",
+          "unit": "supported",
+          "question_relevance": "supported"
+        },
+        "spans": []
+      }
+    ]
+  },
+  {
+    "id": "R3",
+    "paper": "4LC",
+    "question": "Does the direct readout encoder ablation show exact scene appearance at a previously visited viewpoint after thirty minutes?",
+    "emptyReason": "scope_mismatch",
+    "clarification": "not_needed",
+    "evidence": [
+      {
+        "id": "S4.SS4.SSS0.Px2.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS4.SSS0.Px2.p1.1",
+        "summary": "Encoder composition ablation with translation errors for the two-encoder and four-encoder settings."
+      },
+      {
+        "id": "S4.SS3.SSS0.Px2.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS3.SSS0.Px2.p1.1"
+      },
+      {
+        "id": "A1.SS3.SSS0.Px3.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#A1.SS3.SSS0.Px3.p1.1"
+      },
+      {
+        "id": "S4.SS4.SSS0.Px1.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.SS4.SSS0.Px1.p1.1"
+      },
+      {
+        "id": "S3.SS2.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS2.p1.1"
+      },
+      {
+        "id": "S3.SS3.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS3.p1.1"
+      },
+      {
+        "id": "S3.SS3.p1.2",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS3.p1.2"
+      },
+      {
+        "id": "S3.SS4.SSS0.Px1.p1.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S3.SS4.SSS0.Px1.p1.1"
+      },
+      {
+        "id": "A1.T6.4",
+        "url": "https://arxiv.org/html/2610.17625v1#A1.T6.4"
+      },
+      {
+        "id": "A1.T8.4",
+        "url": "https://arxiv.org/html/2610.17625v1#A1.T8.4"
+      },
+      {
+        "id": "S4.T5.4.1.4.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.T5.4.1.4.1"
+      },
+      {
+        "id": "S4.T5.4.1.5.1",
+        "url": "https://arxiv.org/html/2610.17625v1#S4.T5.4.1.5.1"
+      }
+    ],
+    "claims": []
+  },
+  {
+    "id": "R4",
+    "paper": "SpaceTimePilot",
+    "question": "How does SpaceTimePilot represent animation time in its time embedding mechanism?",
+    "emptyReason": "none",
+    "clarification": "not_needed",
+    "evidence": [
+      {
+        "id": "S1.I1.i3.p1.1",
+        "url": "https://arxiv.org/html/2512.25075#S1.I1.i3.p1.1"
+      },
+      {
+        "id": "S3.SS2.SSS1.p4.1",
+        "url": "https://arxiv.org/html/2512.25075#S3.SS2.SSS1.p4.1",
+        "summary": "Temporal conditioning uses sinusoidal features and projects them into latent frame space with two one-dimensional convolutions."
+      },
+      {
+        "id": "A4.SS3.p1.1",
+        "url": "https://arxiv.org/html/2512.25075#A4.SS3.p1.1"
+      },
+      {
+        "id": "S5.p1.1",
+        "url": "https://arxiv.org/html/2512.25075#S5.p1.1"
+      },
+      {
+        "id": "S3.SS2.SSS1.p1.1",
+        "url": "https://arxiv.org/html/2512.25075#S3.SS2.SSS1.p1.1"
+      },
+      {
+        "id": "S3.SS2.p1.1",
+        "url": "https://arxiv.org/html/2512.25075#S3.SS2.p1.1"
+      },
+      {
+        "id": "S3.SS2.SSS1.p3.1",
+        "url": "https://arxiv.org/html/2512.25075#S3.SS2.SSS1.p3.1"
+      },
+      {
+        "id": "A1.p1.1",
+        "url": "https://arxiv.org/html/2512.25075#A1.p1.1",
+        "summary": "Implementation context for conditioning on source and target animation times."
+      },
+      {
+        "id": "S4.SS1.SSS1.p1.1",
+        "url": "https://arxiv.org/html/2512.25075#S4.SS1.SSS1.p1.1"
+      },
+      {
+        "id": "S4.SS2.p1.1",
+        "url": "https://arxiv.org/html/2512.25075#S4.SS2.p1.1"
+      },
+      {
+        "id": "S4.T5.3.1.2.1.5",
+        "url": "https://arxiv.org/html/2512.25075#S4.T5.3.1.2.1.5"
+      },
+      {
+        "id": "S4.T5.3.1.1.1.5",
+        "url": "https://arxiv.org/html/2512.25075#S4.T5.3.1.1.1.5"
+      },
+      {
+        "id": "S3.T2.9",
+        "url": "https://arxiv.org/html/2512.25075#S3.T2.9"
+      }
+    ],
+    "claims": [
+      {
+        "fields": {
+          "metric": "representation of each frame’s temporal position",
+          "configuration": "sinusoidal time embeddings",
+          "baseline": "unknown",
+          "baseline_value": "unknown",
+          "result_value": "unknown",
+          "unit": "not_reported",
+          "source_id": "S3.SS2.SSS1.p4.1"
+        },
+        "reviewStatus": "model_supported_pending_human",
+        "humanStatus": "pending",
+        "direction": "not_applicable",
+        "checks": {
+          "metric": "supported",
+          "baseline_mapping": "not_applicable",
+          "result_mapping": "supported",
+          "task_scope": "supported",
+          "unit": "not_applicable",
+          "question_relevance": "supported"
+        },
+        "spans": []
+      },
+      {
+        "fields": {
+          "metric": "progressively project these embeddings into the latent frame space",
+          "configuration": "two 1D convolution layers",
+          "baseline": "unknown",
+          "baseline_value": "unknown",
+          "result_value": "unknown",
+          "unit": "not_reported",
+          "source_id": "S3.SS2.SSS1.p4.1"
+        },
+        "reviewStatus": "not_run_budget",
+        "humanStatus": "pending",
+        "direction": "not_applicable",
+        "checks": {},
+        "spans": []
+      },
+      {
+        "fields": {
+          "metric": "encodes the source and target animation times",
+          "configuration": "animation-time embedder ℰ ani \\mathcal{E}_{\\text{ani}}",
+          "baseline": "unknown",
+          "baseline_value": "unknown",
+          "result_value": "unknown",
+          "unit": "not_reported",
+          "source_id": "A1.p1.1"
+        },
+        "reviewStatus": "not_run_budget",
+        "humanStatus": "pending",
+        "direction": "not_applicable",
+        "checks": {},
+        "spans": []
+      }
+    ]
+  }
+]

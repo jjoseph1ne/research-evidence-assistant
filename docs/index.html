@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Research Evidence Assistant V2</title>
+<meta name="description" content="Explore how a research agent retrieves evidence, verifies claims, and records human review.">
+<link rel="stylesheet" href="style.css">
+<script src="replay.js" defer></script>
+</head>
+<body>
+<header><div class="shell bar"><a class="brand" href="./">Research Evidence Assistant</a><nav aria-label="Main"><a href="#replay">Replay</a><a href="#evaluation">Evaluation</a></nav></div></header>
+<main class="shell">
+<section class="hero" aria-labelledby="title">
+<h1 id="title">Research Evidence Assistant <span>V2</span></h1>
+<p>Trace a research claim from a paper to a reviewable decision. Explore what the agent found, what the reviewer checked, and where a human still needs to decide.</p>
+<a class="primary" href="#replay">Explore the replay ↓</a>
+</section>
+<section id="replay" aria-labelledby="replay-title">
+<div class="section-head"><h2 id="replay-title">Replay workspace</h2><span class="badge">Recorded run</span></div>
+<p class="intro">Four saved Qwen Max development cases. This replay makes no model calls. Evidence links open the original papers.</p>
+<p id="load-error" role="alert" hidden></p>
+<div class="workspace" id="workspace" hidden>
+<aside><h3>Research questions</h3><div id="cases" class="cases"></div></aside>
+<div class="record">
+<p id="paper" class="paper"></p>
+<h3 id="question"></h3>
+<p id="status" class="status" role="status"></p>
+<details open><summary>Retrieved evidence</summary><ul id="evidence" class="sources"></ul></details>
+<details open><summary>Candidate claims and verification</summary><div id="claims"></div></details>
+</div></div>
+</section>
+<section id="evaluation" aria-labelledby="eval-title">
+<h2 id="eval-title">Independent evaluation</h2>
+<p class="intro">A four-paper study with 24 fixed statements and six open research tasks. Open-task grades are provisional rubric-based desk grades.</p>
+<div class="metrics">
+<div><strong>23 / 24</strong><span>V2 fixed-statement verdicts</span></div>
+<div><strong>8 / 9</strong><span>Correct emitted task claims</span></div>
+<div><strong>4 / 16</strong><span>Required conclusions covered</span></div>
+</div>
+<p>Most missed evidence was indexed but fell outside the retrieved context. Independent human grading and real-world time savings remain unmeasured.</p>
+</section>
+</main><footer class="shell">V2 · Research engineering portfolio</footer>
+</body>
+</html>
