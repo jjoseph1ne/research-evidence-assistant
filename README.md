@@ -4,7 +4,9 @@ Research Evidence Assistant turns questions about papers into structured claims 
 
 [Interactive Replay Demo](https://jjoseph1ne.github.io/research-evidence-assistant/)
 
-![The replay workspace showing a recorded encoder comparison and its verification results](assets/replay-workspace.jpg)
+![The local research workspace with a question about SpaceTimePilot entered](assets/research-question-workspace.jpg)
+
+*Local research workspace with a question ready to submit.*
 
 ## Quick start
 
