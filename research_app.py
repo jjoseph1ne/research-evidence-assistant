@@ -36,15 +36,15 @@ FIXTURE_QUESTION = "How does SpaceTimePilot evaluate independent animation-time 
 def fixture_card(paper):
     """Curated, fixed example tied to saved SpaceTimePilot passages."""
     if paper != "spacetimepilot":
-        raise ValueError("演示模式只提供 SpaceTimePilot 固定样例")
+        raise ValueError("Example mode provides the SpaceTimePilot question.")
     wanted = ("S3.SS2.SSS1.p4.1", "S4.SS1.SSS1.p1.1")
     paragraphs = dict(load_evidence(paper))
     hits = [{"paragraph": passage_id, "text": paragraphs[passage_id],
              "url": f"{PAPERS[paper]['url']}#{passage_id}"} for passage_id in wanted]
     return {
-        "mechanism": "论文使用独立的动画时间信号。源与目标时间先做正弦嵌入，再经两层一维卷积映射到视频潜变量帧，随后加到相机特征和视频 token 上。",
-        "measured": "时间控制实验固定目标相机，只改变时间信号；在合成 Cam×Time 测试场景中评估倒放、慢放、子弹时间等模式，并报告 PSNR、SSIM 和 LPIPS。",
-        "next_step": "在有匹配真值的动态场景里固定相机，分别要求正常播放与倒放，比较逐帧图像误差，并记录场景状态是否对应指定时间。",
+        "mechanism": "The model embeds source and target animation times with sinusoidal features, projects them into latent frame space using two 1D convolutions, and adds them to camera features and video tokens.",
+        "measured": "The retiming experiment fixes the target camera and varies the time signal. It tests modes such as reverse playback, slow motion, and bullet time on synthetic Cam×Time scenes and reports PSNR, SSIM, and LPIPS.",
+        "next_step": "Hold the camera fixed in dynamic scenes with ground truth. Compare normal and reverse playback against their matching frames and check whether scene state follows the requested time.",
         "sources": hits, "queries": ["time embedding 1D convolution", "fixed camera pose varying temporal control"],
         "trace": [
             {"type": "tool_request", "turn": 1, "tool": "find_evidence",
@@ -60,22 +60,22 @@ def fixture_card(paper):
 def analyze(question, paper, mode, fixture=False, run_fn=run_live, audit_fn=audit_card,
             graph_audit_fn=audit_field):
     if not isinstance(question, str) or not 5 <= len(question.strip()) <= 500:
-        raise ValueError("研究问题需为 5–500 个字符")
+        raise ValueError("Enter a question of 5–500 characters.")
     if paper not in PAPERS:
-        raise ValueError("未知论文")
+        raise ValueError("Unknown paper.")
     if mode not in ("single", "reviewed", "graph"):
-        raise ValueError("未知分析模式")
+        raise ValueError("Unknown analysis mode.")
     if fixture and (paper != "spacetimepilot" or question.strip() != FIXTURE_QUESTION):
-        raise ValueError("演示模式使用固定问题；请选择实时模式来提问其他内容")
+        raise ValueError("Example mode uses a fixed question. Live mode accepts other questions.")
     started = time.monotonic()
     if fixture:
         card = fixture_card(paper)
-        audit = {field: {"status": "fixture", "reason": "脚本演示，未调用 DeepSeek。"}
+        audit = {field: {"status": "fixture", "reason": "Scripted example. No DeepSeek request was made."}
                  for field in FIELDS} if mode != "single" else None
     else:
         key = os.environ.get("DEEPSEEK_API_KEY") or read_key_from_keychain()
         if not key:
-            raise RuntimeError("未找到 DeepSeek API key；请先在终端运行 lesson_04_deepseek.py --save-key")
+            raise RuntimeError("DeepSeek API key missing. Run lesson_04_deepseek.py --save-key or set DEEPSEEK_API_KEY.")
         card = run_fn(question, key, paper=paper)
         if mode == "reviewed":
             audit = audit_fn(question, card, key)
@@ -108,9 +108,9 @@ def review_saved(source, mode, fixture=False, audit_fn=audit_card,
                  graph_audit_fn=audit_field):
     """Review a frozen saved card, without rerunning research or retrieval."""
     if mode not in ("reviewed", "graph"):
-        raise ValueError("固定研究卡只能选择整卡核查或三项并行核查")
+        raise ValueError("Choose whole-card review or parallel review for a saved card.")
     if not source.get("card") or not source.get("sources"):
-        raise ValueError("来源记录缺少研究卡或引用")
+        raise ValueError("The saved run is missing its card or citations.")
     started = time.monotonic()
     card = {**source["card"], "queries": source["queries"],
             "sources": [{"paragraph": item["id"], "text": item["text"],
@@ -118,12 +118,12 @@ def review_saved(source, mode, fixture=False, audit_fn=audit_card,
             "trace": source.get("trace", []),
             "retrieved_passages": source.get("retrieved_passages")}
     if fixture:
-        audit = {field: {"status": "fixture", "reason": "脚本演示，未调用 DeepSeek。"}
+        audit = {field: {"status": "fixture", "reason": "Scripted example. No DeepSeek request was made."}
                  for field in FIELDS}
     else:
         key = os.environ.get("DEEPSEEK_API_KEY") or read_key_from_keychain()
         if not key:
-            raise RuntimeError("未找到 DeepSeek API key；请先在终端运行 lesson_04_deepseek.py --save-key")
+            raise RuntimeError("DeepSeek API key missing. Run lesson_04_deepseek.py --save-key or set DEEPSEEK_API_KEY.")
         if mode == "reviewed":
             audit = audit_fn(source["question"], card, key)
         else:
@@ -148,7 +148,7 @@ def review_saved(source, mode, fixture=False, audit_fn=audit_card,
 def compare_runs(left, right):
     """Compare saved outputs for the same research question without model calls."""
     if left["paper"] != right["paper"] or left["question"].strip() != right["question"].strip():
-        raise ValueError("只能对照同一篇论文、同一个研究问题的记录")
+        raise ValueError("Select runs for the same paper and question.")
 
     def summary(record):
         audit = record.get("audit") or {}
@@ -188,10 +188,10 @@ class RunStore:
 
     def get(self, run_id):
         if not isinstance(run_id, str) or len(run_id) != 32 or any(c not in "0123456789abcdef" for c in run_id):
-            raise ValueError("无效记录编号")
+            raise ValueError("Invalid record ID.")
         path = self.root / f"{run_id}.json"
         if not path.is_file():
-            raise ValueError("找不到该记录")
+            raise ValueError("Record not found.")
         return json.loads(path.read_text(encoding="utf-8"))
 
     def list(self):
@@ -204,9 +204,9 @@ class RunStore:
 
     def feedback(self, run_id, field, decision, note):
         if field not in FIELDS or decision not in DECISIONS:
-            raise ValueError("无效的反馈字段或决定")
+            raise ValueError("Invalid feedback field or decision.")
         if not isinstance(note, str) or len(note) > 1000:
-            raise ValueError("反馈说明不能超过 1000 字")
+            raise ValueError("Feedback must be at most 1,000 characters.")
         record = self.get(run_id)
         record["feedback"][field] = {"decision": decision, "note": note.strip(),
                                      "updated_at": datetime.now(timezone.utc).isoformat()}
@@ -309,7 +309,7 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
                                                 for k, v in PAPERS.items()]})
             elif path == "/api/discovery/library":
                 if not self.check_discovery_origin():
-                    return self.send_json(403, {"error": "仅允许本地同源请求"})
+                    return self.send_json(403, {"error": "Only local same-origin requests are allowed."})
                 self.send_json(200, workspace.library())
             elif path == "/api/runs":
                 self.send_json(200, store.list())
@@ -319,24 +319,24 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
                 except ValueError as exc:
                     self.send_json(404, {"error": str(exc)})
             else:
-                self.send_json(404, {"error": "未知路径"})
+                self.send_json(404, {"error": "Unknown route."})
 
         def do_POST(self):
             if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
-                return self.send_json(415, {"error": "只接受 JSON"})
+                return self.send_json(415, {"error": "Expected JSON."})
             path = urlparse(self.path).path
             if path.startswith("/api/discovery/") and not self.check_discovery_origin():
-                return self.send_json(403, {"error": "仅允许本地同源请求"})
+                return self.send_json(403, {"error": "Only local same-origin requests are allowed."})
             if path.startswith("/api/v2/") and (not self.check_discovery_origin() or
                     self.headers.get("X-Research-CSRF") != csrf):
                 return self.send_json(403, {"error": "Local origin and session token required"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= 10000:
-                    raise ValueError("请求大小不正确")
+                    raise ValueError("Invalid request size.")
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):
-                    raise ValueError("请求必须是对象")
+                    raise ValueError("Expected a JSON object.")
                 path = urlparse(self.path).path
                 if path.startswith("/api/v2/"):
                     with lock:
@@ -367,7 +367,7 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
                     store.save(record)
                     self.send_json(200, record)
                 else:
-                    self.send_json(404, {"error": "未知路径"})
+                    self.send_json(404, {"error": "Unknown route."})
             except (ValueError, json.JSONDecodeError) as exc:
                 self.send_json(400, {"error": str(exc)})
             except (RuntimeError, OSError) as exc:
@@ -384,7 +384,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(RunStore(), args.fixture))
-    print(f"研究助手已启动：http://127.0.0.1:{args.port}  模式：{'演示' if args.fixture else 'DeepSeek 实时'}")
+    print(f"Research workspace started at http://127.0.0.1:{args.port}  Mode: {'example' if args.fixture else 'DeepSeek live'}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

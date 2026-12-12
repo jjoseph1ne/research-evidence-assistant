@@ -29,17 +29,17 @@ class DiscoveryWorkspace:
 
     def _session(self, token):
         if not isinstance(token, str) or token not in self.sessions:
-            raise ValueError('搜索计划已失效，请重新生成')
+            raise ValueError('Search plan is invalid. Generate a new one.')
         session = self.sessions[token]
         if time.monotonic() - session['created'] > 1800:
             del self.sessions[token]
-            raise ValueError('搜索计划已过期，请重新生成')
+            raise ValueError('Search plan has expired. Generate a new one.')
         return session
 
     def plan(self, body, *, proposed=None):
         limit = body.get('limit', 10)
         if type(limit) is not int or not 1 <= limit <= 20:
-            raise ValueError('每组搜索结果数需为 1–20')
+            raise ValueError('Choose 1–20 results per query.')
         plan = (validate_saved_plan(proposed) if proposed is not None else
                 plan_queries(body.get('question'), body.get('concepts')))
         binding = canonical_hash({'plan': plan, 'limit': limit})
@@ -53,7 +53,7 @@ class DiscoveryWorkspace:
     def _save_report(self, token, report):
         raw = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
         if len(raw) > MAX_REPORT:
-            raise ValueError("搜索报告过大，请降低查询结果数")
+            raise ValueError("Search report too large. Reduce the results per query.")
         self.reports.mkdir(parents=True, exist_ok=True)
         path = self.reports / (token + ".json")
         tmp = path.with_suffix(".tmp")
@@ -62,7 +62,7 @@ class DiscoveryWorkspace:
 
     def search(self, body):
         if body.get('approve_public_query') is not True:
-            raise ValueError('请确认实际公开查询内容后再搜索')
+            raise ValueError('Approve the public queries before searching.')
         with self.lock:
             session = self._session(body.get('session_id'))
             if session['bound'] and (body.get('plan_hash') != session['hash'] or
@@ -83,19 +83,19 @@ class DiscoveryWorkspace:
         identifier = version_id(body.get('versioned_id'))
         decision, reason = body.get('decision'), body.get('reason', '')
         if decision not in ('exclude', 'pending') or not isinstance(reason,str) or len(reason)>500:
-            raise ValueError('无效筛选决定或理由')
+            raise ValueError('Invalid screening decision or reason.')
         if decision == 'exclude' and not reason.strip():
-            raise ValueError('请记录排除理由')
+            raise ValueError('Enter an exclusion reason.')
         with self.lock:
             session = self._session(body.get('session_id'))
             if session['report'] is None:
-                raise ValueError('先完成搜索')
+                raise ValueError('Run the search first.')
             report = deepcopy(session['report'])
             item = next((r for r in report['screening'] if r['versioned_id']==identifier),None)
             if item is None:
-                raise ValueError('所选版本不在本次搜索结果中')
+                raise ValueError('The selected version is outside these search results.')
             if item.get('human_decision', None) and item['human_decision']['decision']=='imported':
-                raise ValueError('已导入版本的记录不能覆盖')
+                raise ValueError('An imported version cannot be overwritten.')
             item['human_decision'] = {'decision':decision,'reason':reason.strip(),'at':datetime.now(timezone.utc).isoformat()}
             self._save_report(body['session_id'], report)
             session['report'] = report
@@ -103,19 +103,19 @@ class DiscoveryWorkspace:
 
     def import_selected(self, body):
         if body.get('approve') is not True:
-            raise ValueError('请明确确认指定版本及本地研究用途')
+            raise ValueError('Approve the selected version for local research.')
         identifier = version_id(body.get('versioned_id'))
         with self.lock:
             if body.get('session_id') is not None:
                 session = self._session(body['session_id'])
                 report = session['report']
                 if report is None:
-                    raise ValueError('先完成搜索')
+                    raise ValueError('Run the search first.')
                 item = next((r for r in report['screening'] if r['versioned_id']==identifier),None)
                 if item is None:
-                    raise ValueError('所选版本不在本次搜索结果中')
+                    raise ValueError('The selected version is outside these search results.')
                 if (item.get('human_decision') or {}).get('decision') == 'exclude':
-                    raise ValueError('请先撤销排除决定')
+                    raise ValueError('Undo the exclusion first.')
             else:
                 report = None  # Explicit direct version import, separate from discovery.
             record = self.import_fn(identifier, approve=True, report=report, root=self.root)
@@ -124,7 +124,7 @@ class DiscoveryWorkspace:
             # Add verified records only; never replace the dictionary object.
             for key, value in imported.items():
                 if key in self.papers and self.papers[key].get('artifact_sha256') != value['artifact_sha256']:
-                    raise ValueError('已加载论文版本发生变化，停止更新文献库')
+                    raise ValueError('The loaded paper version changed. Library update stopped.')
             self.papers.update(imported)
             if report is not None:
                 from copy import deepcopy
