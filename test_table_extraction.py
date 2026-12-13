@@ -78,3 +78,28 @@ class TableExtractionTests(unittest.TestCase):
         html = '<figure>' + self.html + '<p class="table-note">Measurements in ms.</p></figure>'
         index = table_index(html, self.inspection)
         self.assertTrue(has_external_unit_context(self.selection, index))
+
+    def test_printed_annotation_binds_unit_and_keeps_its_source(self):
+        from table_extraction import explicit_unit
+
+        table = self.tables[self.selection["table_id"]]
+        table["notes"] = ["All metrics are accuracy (%)."]
+        result = self.resolve(self.selection)
+        self.assertEqual(result["results"][0]["unit"], "%")
+        self.assertEqual(explicit_unit(self.selection, self.tables),
+                         {"unit": "%", "origin": "table_annotation", "text": table["notes"][0]})
+
+    def test_detects_additional_units_without_matching_possessives(self):
+        from table_extraction import has_external_unit_context
+
+        table = self.tables[self.selection["table_id"]]
+        for label in ("Speedup ×", "Speedup x", "Cost $", "Cost USD", "GFLOPs",
+                      "Params M", "Energy J", "Power W", "Temp °C"):
+            with self.subTest(label=label):
+                table["columns"]["c2"] = label
+                self.assertTrue(has_external_unit_context(self.selection, self.tables))
+        table["columns"]["c2"] = "Set A"
+        table["notes"] = ["Wall-clock time in sec."]
+        self.assertTrue(has_external_unit_context(self.selection, self.tables))
+        table["notes"] = ["The model's scores are shown."]
+        self.assertFalse(has_external_unit_context(self.selection, self.tables))

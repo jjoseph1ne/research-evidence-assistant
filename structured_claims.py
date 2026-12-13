@@ -23,7 +23,7 @@ def legacy_empty_reason(reasons):
     return 'evidence_missing'
 
 
-def validate_results(response, inspection):
+def validate_results(response, inspection, *, verified_table_units=()):
     if not isinstance(response,dict) or set(response) not in ({'results','missing_evidence'}, {'results','missing_evidence','empty_reason'}):
         raise ValueError('Expected results and missing_evidence')
     results, missing = response['results'],response['missing_evidence']
@@ -56,7 +56,8 @@ def validate_results(response, inspection):
                 continue
             if item[field].casefold() not in quote.casefold():
                 raise ValueError('Missing exact quoted experimental context: '+field)
-        if item['unit']!='not_reported' and item['unit'].casefold() not in quote.casefold():
+        if (item['unit']!='not_reported' and item['unit'].casefold() not in quote.casefold()
+                and (item['source_id'], item['unit']) not in verified_table_units):
             raise ValueError('Unit absent from quote')
         for field in ('baseline_value','result_value'):
             value=item[field]
@@ -127,6 +128,7 @@ def resolve_extraction(response, inspection, *, intent=None, tables=None):
     required_subject = from_question(inspection["question"], intent).get("subject", "unknown")
     selected, rejected, seen = [], [], set()
     bindings = {}
+    verified_table_units = set()
     for index,item in enumerate(response['results']):
         uses_table = isinstance(item, dict) and "table_id" in item
         if not uses_table and isinstance(item, dict) and isinstance(item.get("span_id"), str):
@@ -140,7 +142,10 @@ def resolve_extraction(response, inspection, *, intent=None, tables=None):
             continue
         try:
             candidate = bind_table(item, tables or {}, required_subject) if uses_table else _resolve_candidate(item, spans)
-            checked = validate_results({'results':[candidate],'missing_evidence':[]},inspection)['results'][0]
+            units = {(candidate['source_id'], candidate['unit'])} if uses_table else set()
+            checked = validate_results({'results':[candidate],'missing_evidence':[]},inspection,
+                                       verified_table_units=units)['results'][0]
+            verified_table_units.update(units)
             if checked['claim_id'] in seen:
                 raise ValueError('Duplicate result')
             seen.add(checked['claim_id'])
@@ -153,7 +158,7 @@ def resolve_extraction(response, inspection, *, intent=None, tables=None):
         output = validate_results({'results':[], 'missing_evidence':['All proposed candidates failed evidence validation']},inspection)
         output['empty_reason']='extraction_failure'
     else:
-        output = validate_results(dict(envelope,results=selected),inspection)
+        output = validate_results(dict(envelope,results=selected),inspection, verified_table_units=verified_table_units)
     if bindings:
         output["table_bindings"] = bindings
     if format_note:
@@ -246,7 +251,7 @@ def extraction_messages(inspection, intent=None, *, tables=None):
     return [{'role':'system','content':prompt},{'role':'user','content':json.dumps({
         'question':inspection['question'],
         'research_intent':scoped,
-        **({'extraction_tables': {key: {k: v for k,v in table.items() if k not in {'source', 'notes'}}
+        **({'extraction_tables': {key: {k: v for k,v in table.items() if k != 'source'}
                                   for key,table in tables.items()}} if tables else {}),
         'extraction_spans':{key:{'text':value['text'],'source_id':value['id'],'truncated':value.get('truncated',False)}
                             for key,value in spans.items() if tables is None or value.get("kind") != "table"}},ensure_ascii=False)}]

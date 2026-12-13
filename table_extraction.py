@@ -74,20 +74,42 @@ def bind_table(selection, index, subject="unknown"):
         raise ValueError("Parenthetical change does not match the selected baseline")
     if first["unit"] != second["unit"]:
         raise ValueError("Selected measurements use different units")
+    external = explicit_unit(selection, index)
+    if first["unit"] and external and first["unit"] != external["unit"]:
+        raise ValueError("Printed cell and table units disagree")
     source = table["source"]
     return dict(metric=header, task=subject_values[0], baseline=groups[0], configuration=groups[1],
                 baseline_value=first["value"], result_value=second["value"],
-                unit=first["unit"] or "not_reported", source_id=source["id"], quote=source["text"])
+                unit=first["unit"] or (external["unit"] if external else "not_reported"), source_id=source["id"], quote=source["text"])
 
 
 # Trust only explicit markers here. Unrecognized parenthetical column
 # qualifiers and relevant table annotations remain for a human to inspect.
+UNIT = r"%|×|x|\$|USD|EUR|GBP|GFLOPs?|TFLOPs?|ms|msec|sec\.?|s|us|µs|ns|Hz|kHz|MHz|GHz|dB|fps|MB|GB|mm|cm|kg|J|W|°C|°F|M"
 UNIT_MARKER = re.compile(
-    r"%|\b(?:percent(?:ages?)?|units?|basis points|milliseconds?|seconds?|minutes?|hours?|"
+    r"%|×|\$|°[CF]|\b(?:percent(?:ages?)?|units?|basis points|milliseconds?|seconds?|minutes?|hours?|"
     r"meters?|metres?|kilograms?|bytes?|tokens per second)\b|"
-    r"(?<!\w)(?:ms|s|us|µs|ns|Hz|kHz|MHz|GHz|dB|fps|MB|GB|mm|cm|kg)(?!\w)",
+    r"(?<![\w'’])(?:" + UNIT + r")(?!\w)",
     re.I,
 )
+
+
+def explicit_unit(selection, index):
+    table = index[selection["table_id"]]
+    header = table["columns"][selection["value_column_id"]]
+    header_match = re.search(r"(?:[\[(](" + UNIT + r")[)\]]|\s(" + UNIT + r"))\s*$", header, re.I)
+    declarations = []
+    if header_match:
+        declarations.append(dict(unit=next(x for x in header_match.groups() if x), origin="column_header", text=header))
+    for note in table["notes"]:
+        match = re.search(r"\b(?:all (?:metrics|values|results|measurements) (?:are|in|use)|units?\s*:)"
+                          r"[^.!?]{0,60}?(?:[([](" + UNIT + r")[)\]]|\bin\s+(" + UNIT + r")|\s(" + UNIT + r"))"
+                          r"(?=\s*(?:[.,;]|$))", note, re.I)
+        if match:
+            declarations.append(dict(unit=next(x for x in match.groups() if x), origin="table_annotation", text=note))
+    if len({d["unit"].casefold() for d in declarations}) > 1:
+        raise ValueError("Conflicting table unit declarations")
+    return declarations[0] if declarations else None
 
 
 def has_external_unit_context(selection, index):

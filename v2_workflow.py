@@ -11,7 +11,7 @@ import tempfile
 from uuid import uuid4
 
 from claim_review import review_bundle
-from table_extraction import bind_table, has_external_unit_context, table_index
+from table_extraction import bind_table, explicit_unit, has_external_unit_context, table_index
 from retrieval_context import build_context
 from evidence_coverage import inspect_evidence
 from lesson_01 import load_evidence
@@ -201,13 +201,20 @@ class V2Workflow:
             claim, structured = candidate["claim"], candidate["structured"]
             validate_claim(claim)
             inspection = run["inspections"][candidate["inspection_index"]]
-            original = validate_results({"results": [{k: structured[k] for k in FIELDS}],
-                                         "missing_evidence": []}, inspection)["results"][0]
+            units = set()
             if "table_binding" in candidate:
                 html = Path(self.papers[run["paper_id"]]["path"]).read_text(encoding="utf-8")
-                bound = bind_table(candidate["table_binding"], table_index(html, inspection))
+                tables = table_index(html, inspection)
+                bound = bind_table(candidate["table_binding"], tables)
+                # Existing claims can retain an unspecified unit, but will not be exempted at review.
+                if structured["unit"] == "not_reported" and explicit_unit(candidate["table_binding"], tables):
+                    bound["unit"] = "not_reported"
                 if bound != {key: structured[key] for key in FIELDS}:
                     raise ValueError("Table binding differs from the selected artifact")
+                units.add((bound["source_id"], bound["unit"]))
+            original = validate_results({"results": [{k: structured[k] for k in FIELDS}],
+                                         "missing_evidence": []}, inspection,
+                                        verified_table_units=units)["results"][0]
             records = [run["evidence"].get(eid) for eid in claim["supporting_evidence_ids"]]
             if (original != structured or claim["claim_id"] != structured["claim_id"]
                     or claim["text"] != structured["quote"] or len(records) != 1
@@ -388,20 +395,26 @@ class V2Workflow:
             "validation_status": "structural_checks_passed", "semantic_status": "pending_human_review",
             "coverage_status": inspection["coverage_status"]}}
         rows = list(self.rows_fn(run["paper_id"]))
-        unitless = [x for x in indexed if "table_binding" in x and x["structured"]["unit"] == "not_reported"]
+        bound_candidates = [x for x in indexed if "table_binding" in x]
         verified_unitless_claim_ids = set()
-        if unitless:
+        annotations = {}
+        if bound_candidates:
             html = Path(self.papers[run["paper_id"]]["path"]).read_text(encoding="utf-8")
             tables = table_index(html, inspection)
-            verified_unitless_claim_ids = {
-                x["claim"]["claim_id"] for x in unitless
-                if not has_external_unit_context(x["table_binding"], tables)
-            }
+            for candidate in bound_candidates:
+                binding = candidate["table_binding"]
+                cid = candidate["claim"]["claim_id"]
+                table = tables[binding["table_id"]]
+                annotations[cid] = dict(source_id=table["source"]["id"], notes=table["notes"],
+                                        unit=explicit_unit(binding, tables))
+                if (candidate["structured"]["unit"] == "not_reported"
+                        and not has_external_unit_context(binding, tables)):
+                    verified_unitless_claim_ids.add(cid)
         output = review_bundle(bundle, rows, run["paper_url"],
                                run["paper_id"], api_key, request_fn, max_claims, context=self._context(run, rows),
                                artifact=run["artifact_sha256"] if citation_protocol == "span_v1" else None,
                                retrieval_version=run["configuration"]["retrieval"],
-                               verified_unitless_claim_ids=verified_unitless_claim_ids)
+                               verified_unitless_claim_ids=verified_unitless_claim_ids, table_annotations=annotations)
         run["consents"].append({"type": "paid_review", "at": now(), "max_calls": max_claims})
         by_id = {x["claim"]["claim_id"]: x for x in indexed}
         for result in output["results"]:
