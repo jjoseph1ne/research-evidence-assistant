@@ -22,6 +22,9 @@ def tokens(text):
     return set(re.findall(r'[a-z]{3,}',text.lower())) - STOP
 
 
+HYBRID_VERSIONS = {"hybrid_v1", "hybrid_v2"}
+
+
 def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=None, version="lexical_v1", semantic_scores=None):
     if not isinstance(question,str) or not 5<=len(question.strip())<=500 or type(limit) is not int or not 1<=limit<=5:
         raise ValueError('Invalid question or inspection limit')
@@ -30,7 +33,7 @@ def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=No
     rows = list(rows)
     if len(rows)>20000 or len({i for i,t in rows})!=len(rows):
         raise ValueError('Oversized or duplicate evidence identifiers')
-    if version not in {"lexical_v1", "hybrid_v1", "legacy_aliases", "legacy_rank_v2"}:
+    if version not in HYBRID_VERSIONS | {"lexical_v1", "legacy_aliases", "legacy_rank_v2"}:
         raise ValueError("Unknown retrieval version")
     words = tokens(question+' '+' '.join(concepts))
     table_rows = [(i,t) for i,t in rows if TABLE.match(t)]
@@ -68,8 +71,14 @@ def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=No
         channels = {"bm25": lexical, "trigram": similarities}
         if semantic_scores is not None:
             channels["semantic"] = {key: semantic_scores[key] for key, _ in items}
+        if version == "hybrid_v2":
+            # Filter before ranking so a first-place weak match gains no RRF credit.
+            thresholds = {"bm25": 0, "trigram": .15, "semantic": .5}
+            channels = {name: {key: score for key, score in scores.items()
+                               if score > 0 and score >= thresholds[name]}
+                        for name, scores in channels.items()}
         fused = fuse(channels)
-        if not fused and kind == "table" and items and re.search(
+        if version == "hybrid_v1" and not fused and kind == "table" and items and re.search(
                 r"\b(?:compar\w*|metric\w*|score\w*|values?|error\w*|how many|how much|\d+)\b", query, re.I):
             fused[min(docs)] = (0, {"table_fallback": {"score": 0, "rank": 1}})
         lookup = dict(items)
@@ -82,7 +91,7 @@ def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=No
 
     # Tables with task-related terms may be relevant; preserve complete rows or mark omissions.
     def select(items, kind):
-        if version == "hybrid_v1":
+        if version in HYBRID_VERSIONS:
             return hybrid(items, kind)
         ranks = []
         for i,t in items:
@@ -128,7 +137,7 @@ def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=No
     for group in buckets.values():
         for item in group:
             seen[item['id']] = item
-    return {**({"retrieval_version": version} if version == "hybrid_v1" else {}), 'question':question.strip(),'concepts':list(concepts),'source':source,
+    return {**({"retrieval_version": version} if version in HYBRID_VERSIONS else {}), 'question':question.strip(),'concepts':list(concepts),'source':source,
             'available_records':len(rows),'available_tables':len(table_rows),
             'buckets':{k:[x['id'] for x in v] for k,v in buckets.items()},'evidence':list(seen.values()),
             'unmatched_buckets':[k for k,v in buckets.items() if not v],

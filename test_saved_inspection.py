@@ -32,4 +32,4 @@ class SavedInspectionTests(unittest.TestCase):
 
             new = flow.start(old["question"], old["paper_id"])
             flow.inspect(new["id"], limit=1)
-            self.assertEqual(flow.get(new["id"])["inspections"][0]["evidence"][0]["id"], "p1")
+            self.assertEqual(flow.get(new["id"])["inspections"][0]["evidence"], [])

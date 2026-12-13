@@ -24,19 +24,27 @@ class PublicEvaluationTests(unittest.TestCase):
         self.assertEqual(result["scores"]["coverage"], 1)
         self.assertEqual(result["scores"]["precision"], 1)
 
-    def test_retiming_morphology_recovers_empty_query(self):
+    def test_retiming_weak_overlap_can_abstain(self):
         data = json.loads((ROOT / "tasks/development.json").read_text())
-        lexical = evaluate(data, ROOT / "tasks/snapshots", "lexical_v1", 4)
-        hybrid = evaluate(data, ROOT / "tasks/snapshots", "hybrid_v1", 4)
-        self.assertFalse(lexical["cases"][0]["any_evidence"])
-        self.assertEqual(hybrid["cases"][0]["found"], ["S3.p1"])
-        self.assertEqual(hybrid["hits"], 2)
+        checked = evaluate(data, ROOT / "tasks/snapshots", "hybrid_v2", 4)
+        self.assertFalse(checked["cases"][0]["any_evidence"])
+        self.assertEqual(checked["cases"][0]["missed"], ["S3.p1"])
+        self.assertEqual(checked["cases"][1]["found"], ["S4.p1"])
 
-    def test_optional_vector_channel_and_table_fallback(self):
+    def test_unrelated_question_and_table_do_not_force_evidence(self):
+        from evidence_coverage import inspect_evidence
+        rows = [("S3.p1", "Training duration steadily increases."),
+                ("S4.T1", "Table 1: Group A | 22")]
+        for question in ("What does quantum chromodynamics predict?",
+                         "Compare quantum chromodynamics measurements"):
+            result = inspect_evidence(question, rows, "https://example.org", version="hybrid_v2")
+            self.assertEqual(result["evidence"], [])
+            self.assertEqual(set(result["unmatched_buckets"]), set(result["buckets"]))
+
+    def test_optional_vector_channel_requires_minimum_similarity(self):
         from evidence_coverage import inspect_evidence
         rows = [("S3.p1", "Optical calibration"), ("S4.T1", "Table 1: Group A | 22")]
-        result = inspect_evidence("Compare latency metrics", rows, "https://example.org", version="hybrid_v1",
-                                  semantic_scores={"S3.p1": 0.9, "S4.T1": 0})
-        evidence = {row["id"]: row for row in result["evidence"]}
-        self.assertIn("semantic", evidence["S3.p1"]["retrieval_channels"])
-        self.assertIn("table_fallback", evidence["S4.T1"]["retrieval_channels"])
+        result = inspect_evidence("Compare latency metrics", rows, "https://example.org", version="hybrid_v2",
+                                  semantic_scores={"S3.p1": 0.9, "S4.T1": 0.1})
+        self.assertEqual([row["id"] for row in result["evidence"]], ["S3.p1"])
+        self.assertIn("semantic", result["evidence"][0]["retrieval_channels"])

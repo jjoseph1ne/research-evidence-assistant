@@ -10,7 +10,7 @@ import re
 from decimal import Decimal
 from generic_planning import strict_json
 from structured_claims import FIELDS, NUMBER, validate_results
-from evidence_coverage import inspect_evidence
+from evidence_coverage import HYBRID_VERSIONS, inspect_evidence
 
 CHECKS = ('metric', 'baseline_mapping', 'result_mapping', 'task_scope', 'unit', 'question_relevance')
 STATUSES = {'supported', 'contradicted', 'uncertain'}
@@ -55,7 +55,7 @@ def review_context(question, claim, rows, source, *, version="lexical_v1", selec
     # Re-query full local artifact separately, including potential limitations and alternative conditions.
     terms = [claim['metric'][:80], claim['baseline'][:80], claim['configuration'][:80],
              claim['task'][:80], 'limitation failure ablation']
-    report = inspect_evidence(question, rows, source, terms, limit=3, version=version, context=selection_context if version == "hybrid_v1" else None)
+    report = inspect_evidence(question, rows, source, terms, limit=3, version=version, context=selection_context if version in HYBRID_VERSIONS else None)
     all_rows = dict(rows)
     cited = all_rows[claim['source_id']]
     context = {claim['source_id']: {'id': claim['source_id'], 'text': cited[:6000],

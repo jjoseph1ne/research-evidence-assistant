@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from evidence_coverage import inspect_evidence
+from evidence_coverage import HYBRID_VERSIONS, inspect_evidence
 from lesson_01 import Paragraphs, Tables
 from retrieval_context import build_context
 from retrieval.vectors import load_scores
@@ -31,7 +31,7 @@ def evaluate(dataset, snapshots, version, k, vector_cache=None, embedding_model=
             raise ValueError("Missing or invalid annotated locator: " + task["id"])
         concepts = task.get("concepts", [])
         scores = (load_scores(vector_cache, embedding_model, task["question"] + " " + " ".join(concepts), rows)
-                  if vector_cache and version == "hybrid_v1" else None)
+                  if vector_cache and version in HYBRID_VERSIONS else None)
         report = inspect_evidence(task["question"], rows, paper["url"], concepts, k,
                                   context=build_context(rows, html), version=version, semantic_scores=scores)
         returned = [entry["id"] for entry in report["evidence"]]
@@ -57,7 +57,7 @@ def main():
     print(json.dumps({"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                       "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
                       "results": [evaluate(data, args.snapshots, version, args.k, args.vector_cache, args.embedding_model)
-                      for version in ("lexical_v1", "hybrid_v1")]}, indent=2))
+                      for version in ("lexical_v1", "hybrid_v1", "hybrid_v2")]}, indent=2))
 
 
 if __name__ == "__main__":

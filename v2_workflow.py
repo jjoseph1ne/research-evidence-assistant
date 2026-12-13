@@ -149,7 +149,7 @@ class V2Workflow:
         return entry, digest, version
 
     def _context(self, run, rows):
-        if run["configuration"].get("retrieval") not in {"html_context_v1", "html_context_v2", "lexical_v1", "hybrid_v1", "legacy_aliases", "legacy_rank_v2"}:
+        if run["configuration"].get("retrieval") not in {"html_context_v1", "html_context_v2", "lexical_v1", "hybrid_v1", "hybrid_v2", "legacy_aliases", "legacy_rank_v2"}:
             return None
         raw = Path(self.papers[run["paper_id"]]["path"]).read_bytes()
         if hashlib.sha256(raw).hexdigest() != run["artifact_sha256"]:
@@ -209,8 +209,8 @@ class V2Workflow:
                 raise ValueError("Candidate or supporting evidence changed")
         return run
 
-    def start(self, question, paper, scope=None, *, retrieval="hybrid_v1"):
-        if retrieval not in {"lexical_v1", "hybrid_v1"}:
+    def start(self, question, paper, scope=None, *, retrieval="hybrid_v2"):
+        if retrieval not in {"lexical_v1", "hybrid_v1", "hybrid_v2"}:
             raise ValueError("Unknown retrieval version")
         if not isinstance(question, str) or not 5 <= len(question.strip()) <= 500:
             raise ValueError("Question must be 5–500 characters")
