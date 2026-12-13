@@ -17,7 +17,7 @@ The first command measures annotated locator recall at a fixed limit per bucket.
 
 ## Retrieval modes
 
-New local runs use `hybrid_v1`. BM25 uses paragraph text plus heading, adjacent passage, and reference features. A character-trigram channel handles term variants. Reciprocal rank fusion merges these channels by bucket. Each selected item carries channel ranks and scores. `lexical_v1` preserves the prior public ranker. Legacy run labels are resolved by exact snapshot reconstruction against known historical rules. A read leaves the saved record intact.
+New local runs use `hybrid_v2`. Before fusion, it requires positive BM25, at least 0.15 trigram similarity, or at least 0.5 cosine similarity on the optional vector channel. Buckets with no qualifying matches stay empty, including tables. The public D01 synthetic case exercises that abstention. The legacy `hybrid_v1` version remains available to reconstruct saves. BM25 uses paragraph text plus heading, adjacent passage, and reference features. A character-trigram channel handles term variants. Reciprocal rank fusion merges these channels by bucket. Each selected item carries channel ranks and scores. `lexical_v1` preserves the prior public ranker. Legacy run labels are resolved by exact snapshot reconstruction against known historical rules. A read leaves the saved record intact.
 
 The offline evaluator optionally adds cosine scores via `--vector-cache FILE --embedding-model MODEL`. The cache is a JSON object with `model` and a `vectors` object keyed by the SHA-256 of each exact paragraph string and each exact query string (question, one space, then space-separated concepts). Generate vectors separately with a chosen model. The core app and the evaluator need no embedding runtime or credentials.
 

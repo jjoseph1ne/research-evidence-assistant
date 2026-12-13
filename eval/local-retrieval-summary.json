@@ -26,5 +26,22 @@
       "anchors": 18,
       "recall": 0.6111111111111112
     }
+  },
+  "thresholded_run": {
+    "commit": "cc84cc0f3de0aaeb26464e556fd09e9680576842",
+    "version": "hybrid_v2",
+    "k_per_bucket": 4,
+    "previous_independent": {
+      "hits": 8,
+      "anchors": 20,
+      "recall": 0.4,
+      "empty_tasks": 0
+    },
+    "reserve_offline": {
+      "hits": 11,
+      "anchors": 18,
+      "recall": 0.6111111111111112,
+      "empty_tasks": 0
+    }
   }
 }

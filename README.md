@@ -50,7 +50,7 @@ Rubric-based desk grading found 8 correct claims out of 9 emitted and 4 of 16 re
 
 The historical Qwen scores refer to the original frozen run. The public [evaluation tools](eval/README.md) reproduce an offline retrieval benchmark and a synthetic grading replay. The historical paper snapshots, grading data, and raw replies are retained separately.
 
-At four results per bucket, the current hybrid retriever recovered **12/20** anchors versus **8/20** for the lexical baseline on the previous pilot tasks. On the four-paper reserve it tied at **11/18**. These figures measure retrieval coverage. See the [local retrieval summary and dataset hashes](eval/local-retrieval-summary.json).
+At four results per bucket, the four-paper retrieval holdout yielded **11/18** annotated anchors for both the lexical baseline and the original hybrid ranker. The thresholded ranker also yielded **11/18** in a single acceptance pass. On six previously used development tasks, the original hybrid ranker reached **12/20** versus **8/20** for the lexical baseline. The thresholded ranker reached **8/20** on those same tasks. The six-task results are development diagnostics. See the [retrieval report and dataset hashes](eval/local-retrieval-summary.json).
 
 New local runs use versioned retrieval. Existing snapshots are checked against known legacy rankers before reuse. Human reviewers can resolve objections with an audit trail. Confirmed objections block export, and a deterministic direction reversal requires confirmation or a revised claim. Camera and time control remain the supported automatic discovery topics.
 
