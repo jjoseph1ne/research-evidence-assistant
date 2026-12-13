@@ -7,3 +7,7 @@ app_runs/
 data/
 dynamic_papers/
 reports/
+
+# Keep live evaluation output local. Only the reviewed synthetic cassette is public.
+eval/cassettes/*
+!eval/cassettes/synthetic.json

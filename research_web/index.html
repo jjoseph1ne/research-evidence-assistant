@@ -244,9 +244,32 @@
         const details = element('details');
         details.append(element('summary', 'Review rationale, conflicting evidence, and decisions'),
           element('pre', JSON.stringify({reviews:candidate.reviews.map(({raw_review,...r})=>r),
-            objections:candidate.objections, history:c.revision_history}, null, 2)));
+            history:c.revision_history}, null, 2)));
         details.lastElementChild.style.whiteSpace = 'pre-wrap';
         card.append(details);
+        for (const objection of candidate.objections) {
+          const issue = element('section', undefined, 'evidence');
+          issue.append(element('h5', objection.kind.replaceAll('_', ' ') + ' · ' + objection.status));
+          if (objection.resolution) issue.append(element('p', objection.resolution.reason));
+          if (objection.status === 'open') {
+            const label = element('label', 'Reason for resolving this objection');
+            const note = element('textarea');
+            note.maxLength = 1000;
+            label.append(note);
+            issue.append(label);
+            const actions = objection.kind === 'reversed_direction' ? ['confirmed'] : ['dismissed', 'confirmed'];
+            for (const resolution of actions) {
+              const button = element('button', resolution === 'confirmed' ? 'Confirm objection' : 'Dismiss objection', 'secondary small');
+              button.onclick = v2Action(async () => {
+                await v2Call('resolve_objection', {run_id:id, claim_id:c.claim_id,
+                  objection_id:objection.id, resolution, reason:note.value});
+                await v2Render(id);
+              });
+              issue.append(button);
+            }
+          }
+          card.append(issue);
+        }
         const reason = element('textarea');
         reason.placeholder = 'Reason for the human decision';
         reason.maxLength = 1000;

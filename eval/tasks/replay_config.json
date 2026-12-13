@@ -1,0 +1,7 @@
+{
+  "model": "synthetic-example",
+  "endpoint": "https://example.org/v1/chat/completions",
+  "max_tokens": 128,
+  "input_usd_per_million": 0,
+  "output_usd_per_million": 0
+}

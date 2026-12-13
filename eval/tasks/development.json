@@ -1,0 +1,27 @@
+{
+  "papers": {
+    "synthetic": {
+      "version": "synthetic-v1",
+      "url": "https://example.org/synthetic",
+      "sha256": "39c3aa7120da00d78be36ec4a6438e34398e364e5f24ac124444f5f84a8287ef"
+    }
+  },
+  "tasks": [
+    {
+      "id": "D01",
+      "paper": "synthetic",
+      "question": "How does retiming work?",
+      "anchors": [
+        "S3.p1"
+      ]
+    },
+    {
+      "id": "D02",
+      "paper": "synthetic",
+      "question": "What did the latency comparison measure?",
+      "anchors": [
+        "S4.p1"
+      ]
+    }
+  ]
+}

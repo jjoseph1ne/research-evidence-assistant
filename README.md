@@ -48,17 +48,21 @@ The frozen Qwen Max pilot used four held-out papers, 24 fixed statements, and si
 
 Rubric-based desk grading found 8 correct claims out of 9 emitted and 4 of 16 required conclusions covered across open tasks. Independent human task grading and human time measurement remain pending. The replay uses separate development cases. It reproduces saved states and decisions without sending model requests.
 
-The aggregate figures summarize a separate local evaluation. This repository includes the public replay and research workflow. The Qwen runner, held-out grading data, frozen paper snapshots, and raw evaluation logs are retained separately, so a clone cannot reproduce the reported pilot scores. The figures refer to the original frozen run. The current app uses generic live synthesis and audit prompts and removes example-specific ranking boosts and domain aliases. Its retrieval and review behavior has not been re-evaluated against the held-out set. The context builder recognizes both `html_context_v1` and `html_context_v2` labels. Opening or reviewing a saved run still requires its stored retrieval snapshot to match the current rules. Runs created with older ranking rules may fail this check. Keep the old record and create a new run with the same paper and question to retrieve evidence again. Camera and time control remain the supported automatic discovery topics. The scripted workshop example is separate from live synthesis.
+The historical Qwen scores refer to the original frozen run. The public [evaluation tools](eval/README.md) reproduce an offline retrieval benchmark and a synthetic grading replay. The historical paper snapshots, grading data, and raw replies are retained separately.
+
+At four results per bucket, the current hybrid retriever recovered **12/20** anchors versus **8/20** for the lexical baseline on the previous pilot tasks. On the four-paper reserve it tied at **11/18**. These figures measure retrieval coverage. See the [local retrieval summary and dataset hashes](eval/local-retrieval-summary.json).
+
+New local runs use versioned retrieval. Existing snapshots are checked against known legacy rankers before reuse. Human reviewers can resolve objections with an audit trail. Confirmed objections block export, and a deterministic direction reversal requires confirmation or a revised claim. Camera and time control remain the supported automatic discovery topics.
 
 ## Known limitations
 
-- Retrieval missed 12 of 20 annotated task anchors. Two open tasks emitted no candidates.
+- The historical workflow missed 12 of 20 annotated task anchors. Two open tasks emitted no candidates.
 - The small pilot contains related claims from the same papers. Headline fixed-statement scores do not estimate whole-workflow research quality.
 - The replay links out to source passages. It ships selected structured fields and verdict states rather than paper snapshots or raw provider traces.
 
 ## Roadmap
 
-Use the four reserved papers for a future independent evaluation and measure human review time before making any productivity claims.
+Use the four reserved papers for future independent model evaluation and measure human review time before making any productivity claims.
 
 See [deployment notes](DEPLOYMENT.md) for hosting and safety boundaries.
 

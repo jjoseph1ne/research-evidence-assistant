@@ -7,7 +7,7 @@ from v2_workflow import V2Store, V2Workflow
 
 
 class SavedInspectionTests(unittest.TestCase):
-    def test_older_ranking_snapshot_requires_a_new_run(self):
+    def test_older_ranking_snapshot_reopens_without_mutating_saved_run(self):
         # Synthetic run generated with the retriever from commit 0b7c3dd.
         fixture = Path(__file__).with_name("test_fixtures") / "legacy_inspection.json"
         old = json.loads(fixture.read_text())
@@ -25,10 +25,11 @@ class SavedInspectionTests(unittest.TestCase):
                 store, rows_fn=lambda _: rows,
             )
             store.save(old, create=True)
-            with self.assertRaisesRegex(ValueError, "start a new run"):
-                flow.get(old["id"])
+            reopened = flow.get(old["id"])
+            self.assertEqual(reopened["configuration"]["retrieval"], "legacy_aliases")
+            self.assertEqual(reopened["inspections"], old["inspections"])
             self.assertEqual(store.get(old["id"]), old)
 
             new = flow.start(old["question"], old["paper_id"])
             flow.inspect(new["id"], limit=1)
-            self.assertEqual(flow.get(new["id"])["inspections"][0]["evidence"], [])
+            self.assertEqual(flow.get(new["id"])["inspections"][0]["evidence"][0]["id"], "p1")

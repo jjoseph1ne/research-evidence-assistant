@@ -265,6 +265,9 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
             return getattr(flow, action)(rid, consent=True, request_fn=request, api_key=key)
         if action == "decision":
             return flow.decide(rid, body.get("claim_id"), body.get("decision"), body.get("reason"))
+        if action == "resolve_objection":
+            return flow.resolve_objection(rid, body.get("claim_id"), body.get("objection_id"),
+                                          body.get("resolution"), body.get("reason"), actor="human")
         if action == "revise":
             return flow.revise(rid, body.get("claim_id"), body.get("changes"), body.get("reason"))
         if action == "export":

@@ -152,3 +152,23 @@ def authorize_claim_transition(before, after, actor):
     if after["revision_history"][:-1] != before["revision_history"] or after["revision_history"][-1]["actor"] != actor:
         raise ValueError("Revision history was rewritten")
     return True
+
+
+OBJECTION_ORIGINS = {
+    "truncated_source": "structural", "missing_named_table": "structural",
+    "model_contradicted": "model_review", "model_uncertain": "model_review",
+    "reversed_direction": "deterministic",
+}
+
+
+def validate_objection(item):
+    _required(item, ("id", "kind", "origin", "status", "created_at"))
+    if (item["kind"] not in OBJECTION_ORIGINS or OBJECTION_ORIGINS[item["kind"]] != item["origin"]
+            or item["status"] not in {"open", "dismissed", "confirmed"}
+            or not isinstance(item["created_at"], str) or not item["created_at"]):
+        raise ValueError("Invalid objection")
+    identity = {key: item[key] for key in ("kind", "origin", "created_at")}
+    identity["details"] = item.get("details", {})
+    if item["id"] != "obj:" + canonical_hash(identity):
+        raise ValueError("Objection identity changed")
+    return True

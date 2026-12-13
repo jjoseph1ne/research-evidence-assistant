@@ -1,0 +1,15 @@
+{
+  "F01": {
+    "label": "supported"
+  },
+  "D02": {
+    "required": [
+      "latency_baseline",
+      "latency_new"
+    ],
+    "acceptable": [
+      "latency_baseline",
+      "latency_new"
+    ]
+  }
+}

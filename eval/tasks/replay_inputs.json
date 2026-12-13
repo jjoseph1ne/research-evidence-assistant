@@ -1,0 +1,20 @@
+[
+  {
+    "id": "F01",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Using the evidence, judge: latency fell from 20 ms to 14 ms. Return verdict as supported, contradicted or insufficient. Evidence: baseline 20 ms; new method 14 ms."
+      }
+    ]
+  },
+  {
+    "id": "D02",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Return findings as the IDs latency_baseline and latency_new when supported by the evidence. Evidence: baseline 20 ms; new method 14 ms."
+      }
+    ]
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "previous_independent": {
+    "source_sha256": "379ce1582e853ac5891cca26e9c3c1fdd4c162ec5e24c7b8c1e3d8dfd5e61b17",
+    "dataset_sha256": "06461c241bbff687bb729ef5f7c8340758ead57d3f1334c92d1d00ff2e282e06",
+    "lexical_v1": {
+      "hits": 8,
+      "anchors": 20,
+      "recall": 0.4
+    },
+    "hybrid_v1": {
+      "hits": 12,
+      "anchors": 20,
+      "recall": 0.6
+    }
+  },
+  "reserve_offline": {
+    "source_sha256": "f78b1cafc4bfe8ba2956f668f926e0765b7e82a2618d9f0f54ba51190a14e46e",
+    "dataset_sha256": "ba51def89e86640311e44d9a8820c1b9b9ba3032da1edd23943e61cdb0c38c65",
+    "lexical_v1": {
+      "hits": 11,
+      "anchors": 18,
+      "recall": 0.6111111111111112
+    },
+    "hybrid_v1": {
+      "hits": 11,
+      "anchors": 18,
+      "recall": 0.6111111111111112
+    }
+  }
+}

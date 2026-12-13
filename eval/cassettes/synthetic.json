@@ -1,0 +1,8 @@
+{
+  "ec4aeece543a218ddc11655d8425bc66440d8d182238897226025c9e61d20bde": {
+    "content": "{\"verdict\": \"supported\"}"
+  },
+  "5b14b8e998d5d24d1f7501f10e2568ab32b244b5855dd514b6ac386209620da3": {
+    "content": "{\"findings\": [\"latency_baseline\", \"latency_new\"]}"
+  }
+}

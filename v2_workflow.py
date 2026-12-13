@@ -14,7 +14,7 @@ from claim_review import review_bundle
 from retrieval_context import build_context
 from evidence_coverage import inspect_evidence
 from lesson_01 import load_evidence
-from readiness.schema import VERSION, canonical_hash, evidence_id, validate_claim, validate_evidence
+from readiness.schema import VERSION, canonical_hash, evidence_id, validate_claim, validate_evidence, validate_objection, OBJECTION_ORIGINS
 from structured_claims import extract_results, validate_results, FIELDS
 from lesson_04_deepseek import missing_named_tables
 
@@ -24,6 +24,63 @@ MAX_RUN = 2_000_000
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def objection(details, created_at):
+    kind = details.get("type")
+    if kind is None:
+        if details.get("directional_check") == "reversed_direction_flag":
+            kind = "reversed_direction"
+        elif details.get("review_status") == "objection_requires_resolution":
+            kind = "model_contradicted"
+        else:
+            kind = "model_uncertain"
+    item = dict(kind=kind, origin=OBJECTION_ORIGINS[kind], created_at=details.get("at", created_at),
+                details=details)
+    return dict(item, id="obj:" + canonical_hash(item), status="open")
+
+
+def objection_view(run, candidate):
+    claim_id = candidate["claim"]["claim_id"]
+    events = {}
+    for event in run["events"]:
+        if event["type"] != "objection_resolution" or event["claim_id"] != claim_id:
+            continue
+        if event["objection_id"] in events:
+            raise ValueError("Objection resolution history was rewritten")
+        events[event["objection_id"]] = event
+    result = {}
+    for raw in candidate["objections"]:
+        item = deepcopy(raw) if "id" in raw else objection(raw, run["created_at"])
+        validate_objection(item)
+        if item["status"] != "open":
+            raise ValueError("Stored objection resolutions must be append-only events")
+        event = events.get(item["id"])
+        if event:
+            if (event["resolution"] not in {"confirmed", "dismissed"} or
+                    not isinstance(event.get("reason"), str) or not event["reason"].strip() or
+                    (event["actor"] != "human" and not
+                     (event["actor"] == "system" and item["kind"] == "missing_named_table"
+                      and event["resolution"] == "dismissed")) or
+                    (item["kind"] == "reversed_direction" and event["resolution"] == "dismissed")):
+                raise ValueError("Invalid objection resolution")
+            item.update(status=event["resolution"], resolution=deepcopy(event))
+            validate_objection(item)
+        result[item["id"]] = item
+    if events.keys() - result.keys():
+        raise ValueError("Resolution references an unknown objection")
+    return list(result.values())
+
+
+def can_accept(run, candidate):
+    reviews = candidate["reviews"]
+    objections = objection_view(run, candidate)
+    return (bool(reviews) and not candidate["claim"]["conflicting_evidence_ids"]
+            and all(item["status"] == "dismissed" for item in objections)
+            and (reviews[-1]["review_status"] == "model_supported_pending_human"
+                 or (bool(objections) and reviews[-1]["review_status"] in
+                     {"uncertain_requires_review", "objection_requires_resolution"})
+                 ) and reviews[-1].get("directional_check") != "reversed_direction_flag")
 
 
 class V2Store:
@@ -92,7 +149,7 @@ class V2Workflow:
         return entry, digest, version
 
     def _context(self, run, rows):
-        if run["configuration"].get("retrieval") not in {"html_context_v1", "html_context_v2"}:
+        if run["configuration"].get("retrieval") not in {"html_context_v1", "html_context_v2", "lexical_v1", "hybrid_v1", "legacy_aliases", "legacy_rank_v2"}:
             return None
         raw = Path(self.papers[run["paper_id"]]["path"]).read_bytes()
         if hashlib.sha256(raw).hexdigest() != run["artifact_sha256"]:
@@ -115,19 +172,30 @@ class V2Workflow:
                     or record["original"]["text"] != rows.get(locator)
                     or record["source_url"] != run["paper_url"] + "#" + locator):
                 raise ValueError("Canonical evidence differs from the selected artifact")
-        for snapshot in run["inspections"]:
-            expected = inspect_evidence(run["question"], list(rows.items()), run["paper_url"],
-                                        snapshot["concepts"], limit=snapshot.get("limit", 4), context=self._context(run, list(rows.items())))
+        version = run["configuration"]["retrieval"]
+        versions = (version,)
+        if version in {"html_context_v1", "html_context_v2"}:
+            versions = ("lexical_v1", "legacy_aliases", "legacy_rank_v2")
+        context = self._context(run, list(rows.items())) if run["inspections"] else None
+        ids_by_locator = {e["locator"]["paragraph"]: eid for eid, e in run["evidence"].items()}
+
+        def matches(snapshot, version):
+            expected = inspect_evidence(
+                run["question"], list(rows.items()), run["paper_url"], snapshot["concepts"],
+                limit=snapshot.get("limit", 4), context=context, version=version,
+            )
             if "limit" in snapshot:
                 expected["limit"] = snapshot["limit"]
             expected["paper"] = run["paper_id"]
-            ids_by_locator = {e["locator"]["paragraph"]: eid for eid, e in run["evidence"].items()}
             expected["canonical_evidence_ids"] = [ids_by_locator.get(e["id"]) for e in expected["evidence"]]
-            if expected != snapshot or None in expected["canonical_evidence_ids"]:
-                raise ValueError(
-                    "Inspection snapshot differs from the selected artifact under current retrieval rules. "
-                    "Keep the saved record and start a new run to retrieve evidence again."
-                )
+            return expected == snapshot and None not in expected["canonical_evidence_ids"]
+
+        for version in versions:
+            if all(matches(snapshot, version) for snapshot in run["inspections"]):
+                break
+        else:
+            raise ValueError("Inspection snapshot differs from the selected artifact")
+        run["configuration"]["retrieval"] = version
         for candidate in run["candidates"]:
             claim, structured = candidate["claim"], candidate["structured"]
             validate_claim(claim)
@@ -141,7 +209,9 @@ class V2Workflow:
                 raise ValueError("Candidate or supporting evidence changed")
         return run
 
-    def start(self, question, paper, scope=None):
+    def start(self, question, paper, scope=None, *, retrieval="hybrid_v1"):
+        if retrieval not in {"lexical_v1", "hybrid_v1"}:
+            raise ValueError("Unknown retrieval version")
         if not isinstance(question, str) or not 5 <= len(question.strip()) <= 500:
             raise ValueError("Question must be 5–500 characters")
         if scope is None:
@@ -153,19 +223,23 @@ class V2Workflow:
                "question": question, "authorized_scope": scope, "paper_id": paper,
                "document_version": version, "artifact_sha256": digest,
                "paper_url": entry["url"], "paper_title": entry["title"],
-               "consents": [], "configuration": {"mode": "local_v2", "max_model_requests": 0, "retrieval": "html_context_v2"},
+               "consents": [], "configuration": {"mode": "local_v2", "max_model_requests": 0, "retrieval": retrieval},
                "inspections": [], "evidence": {}, "candidates": [], "events": []}
         self.store.save(run, create=True)
         return deepcopy(run)
 
     def get(self, run_id):
-        return deepcopy(self._get(run_id))
+        run = self._get(run_id)
+        for candidate in run["candidates"]:
+            candidate["objections"] = objection_view(run, candidate)
+        return run
 
     def inspect(self, run_id, concepts=(), *, limit=4):
         run = self._get(run_id)
         rows = list(self.rows_fn(run["paper_id"]))
         inspection = inspect_evidence(run["question"], rows,
-                                      run["paper_url"], concepts, limit=limit, context=self._context(run, rows))
+                                      run["paper_url"], concepts, limit=limit, context=self._context(run, rows),
+                                      version=run["configuration"]["retrieval"])
         if limit != 4:
             inspection["limit"] = limit
         inspection["paper"] = run["paper_id"]
@@ -194,6 +268,17 @@ class V2Workflow:
         inspection["canonical_evidence_ids"] = ids
         run["inspections"].append(inspection)
         run["events"].append({"type": "inspection", "at": now(), "evidence_ids": ids})
+        tables = [row for row in inspection["evidence"] if row["kind"] == "table"]
+        for candidate in run["candidates"]:
+            for item in objection_view(run, candidate):
+                if item["kind"] != "missing_named_table" or item["status"] != "open":
+                    continue
+                quote = candidate["structured"]["quote"]
+                if tables and not missing_named_tables(quote, tables):
+                    run["events"].append(dict(type="objection_resolution", at=now(),
+                        claim_id=candidate["claim"]["claim_id"], objection_id=item["id"],
+                        resolution="dismissed", reason="Later inspection returned the referenced tables.",
+                        actor="system", inspection_index=len(run["inspections"]) - 1))
         self.store.save(run)
         return deepcopy(inspection)
 
@@ -263,7 +348,7 @@ class V2Workflow:
         run["candidates"].append({"claim": claim, "structured": item,
                                   "inspection_index": len(run["inspections"]) - 1,
                                   "reviews": [], "objections": [
-                                      {"type": reason} for reason in (
+                                      objection({"type": reason}, now()) for reason in (
                                           ["truncated_source"] if source["truncated"] else []
                                       ) + (["missing_named_table"] if missing_named_tables(
                                           item["quote"], [e for e in inspection["evidence"] if e["kind"] == "table"]) else [])
@@ -291,7 +376,8 @@ class V2Workflow:
         rows = list(self.rows_fn(run["paper_id"]))
         output = review_bundle(bundle, rows, run["paper_url"],
                                run["paper_id"], api_key, request_fn, max_claims, context=self._context(run, rows),
-                               artifact=run["artifact_sha256"] if citation_protocol == "span_v1" else None)
+                               artifact=run["artifact_sha256"] if citation_protocol == "span_v1" else None,
+                               retrieval_version=run["configuration"]["retrieval"])
         run["consents"].append({"type": "paid_review", "at": now(), "max_calls": max_claims})
         by_id = {x["claim"]["claim_id"]: x for x in indexed}
         for result in output["results"]:
@@ -300,10 +386,12 @@ class V2Workflow:
                 content = result["raw_review"].get("content", "")
                 result["raw_review"] = {"content": content[:40000].replace(api_key, "[redacted]")} if isinstance(content, str) else {}
             candidate["reviews"].append(result)
-            if result["review_status"] not in ("model_supported_pending_human", "not_run_budget"):
-                candidate["objections"].append({"at": now(), "review_status": result["review_status"],
-                                                 "review": result.get("review"),
-                                                 "directional_check": result.get("directional_check")})
+            if (result.get("directional_check") == "reversed_direction_flag" or
+                    result["review_status"] in {"uncertain_requires_review", "objection_requires_resolution"}):
+                candidate["objections"].append(objection({
+                    "at": now(), "review_status": result["review_status"],
+                    "review": result.get("review"), "directional_check": result.get("directional_check"),
+                }, now()))
         run["events"].append({"type": "review", "at": now(), "claim_ids": list(by_id)})
         self.store.save(run)
         return deepcopy(output)
@@ -319,12 +407,31 @@ class V2Workflow:
         self.store.save(run)
         return deepcopy(candidate)
 
+    def resolve_objection(self, run_id, claim_id, objection_id, resolution, reason, *, actor):
+        if actor != "human":
+            raise ValueError("Only a human can resolve an objection")
+        if resolution not in {"dismissed", "confirmed"} or not isinstance(reason, str) or not reason.strip() or len(reason) > 1000:
+            raise ValueError("Provide a resolution and human reason")
+        run = self._get(run_id)
+        candidate = next((c for c in run["candidates"] if c["claim"]["claim_id"] == claim_id), None)
+        item = next((o for o in objection_view(run, candidate) if o["id"] == objection_id), None) if candidate else None
+        if not item or item["status"] != "open":
+            raise ValueError("Unknown or resolved objection")
+        if resolution == "dismissed" and item["kind"] == "reversed_direction":
+            raise ValueError("Confirm or revise a reversed direction")
+        decision = "rejected" if resolution == "confirmed" else candidate["claim"]["human_approval_status"]
+        self._record_decision(run, candidate, decision, reason)
+        run["events"].append(dict(type="objection_resolution", at=now(), claim_id=claim_id,
+                                  objection_id=objection_id, resolution=resolution, reason=reason, actor="human"))
+        self.store.save(run)
+        return objection_view(run, candidate)
+
     def _record_decision(self, run, candidate, decision, reason):
         if not isinstance(reason, str) or not reason.strip() or len(reason) > 1000:
             raise ValueError("Human decision reason required")
         claim = candidate["claim"]
         if decision == "accepted":
-            if candidate["objections"] or claim["conflicting_evidence_ids"] or not candidate["reviews"] or candidate["reviews"][-1]["review_status"] != "model_supported_pending_human":
+            if not can_accept(run, candidate):
                 raise ValueError("Unresolved objection or incomplete review blocks acceptance")
             for eid in claim["supporting_evidence_ids"]:
                 validate_evidence(run["evidence"][eid])
@@ -362,8 +469,8 @@ class V2Workflow:
         for candidate in run["candidates"]:
             claim = candidate["claim"]
             validate_claim(claim)
-            if final and (not candidate["reviews"] or candidate["reviews"][-1]["review_status"] != "model_supported_pending_human" or claim["human_approval_status"] != "accepted" or
-                          claim["verification_status"] != "human_verified" or candidate["objections"] or claim["conflicting_evidence_ids"]):
+            if final and (claim["human_approval_status"] != "accepted" or
+                          claim["verification_status"] != "human_verified" or not can_accept(run, candidate)):
                 continue
             for eid in claim["supporting_evidence_ids"]:
                 if eid not in run["evidence"]:
@@ -372,7 +479,7 @@ class V2Workflow:
             claims.append({"claim": deepcopy(claim), "structured": deepcopy(candidate["structured"]),
                            "reviews": deepcopy(candidate["reviews"]),
                            "review_status": candidate["reviews"][-1]["review_status"] if candidate["reviews"] else "not_reviewed",
-                           "objections": deepcopy(candidate["objections"])})
+                           "objections": objection_view(run, candidate)})
         if final and not claims:
             raise ValueError("No human-verified, unobstructed claims for final export")
         return {"export_type": "final_findings" if final else "draft_with_unresolved_states",
