@@ -44,3 +44,11 @@ class ReviewChecksArrayTests(unittest.TestCase):
         self.assertEqual(checked["checks"]["unit"]["status"], "uncertain")
         checked["checks"]["unit"]["status"] = "contradicted"
         self.assertEqual(apply_table_unit_check(candidate, checked, verified_without_printed_unit=True), {})
+
+    def test_bare_check_array_validates_names_but_not_locator_aliases(self):
+        normalized = normalize_named_checks(self.items, CHECKS)
+        self.assertEqual(normalized["conflicts"], [])
+        validate_review(exact_citations(normalized, self.spans), self.context)
+        self.items[0]["span_id"] = "S4.T1:cell:r1:c2"
+        with self.assertRaisesRegex(ValueError, "Span not in frozen review context"):
+            exact_citations(normalize_named_checks(self.items, CHECKS), self.spans)

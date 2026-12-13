@@ -179,15 +179,26 @@ def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3
                       'to its own value and assess task scope, units and relevance. Missing context means uncertain. '
                       'Required checks: ' + ', '.join(CHECKS))
         if cell_sources and spans is not None:
-            prompt += (' For baseline_mapping and result_mapping cite the Span ID for the corresponding '
-                       'cell in table_cell_sources. The cell locator contains its row and column IDs.')
+            span_by_locator = {entry["source_id"]: key for key, entry in spans.items()}
+            cell_span_ids = {name: span_by_locator[locator] for name, locator in cell_sources.items()}
+            delimited_example = {"checks": [
+                {"check": name, "status": "uncertain", "span_id": "", "reason": "Evidence is insufficient."}
+                for name in CHECKS
+            ], "conflicts": []}
+            prompt += (
+                ' Return one JSON object. The checks array must contain six uniquely named entries. '
+                'Use exactly check, status, span_id and reason for each entry. '
+                'For supported baseline_mapping and result_mapping, copy the corresponding '
+                'span ID from table_cell_sources. Never use a source locator as a span ID. '
+                'Example shape only: ' + json.dumps(delimited_example)
+            )
         attempted+=1
         try:
             payload = {'question': inspection['question'],
                        'candidate': {k: candidate[k] for k in sorted(FIELDS)},
                        'evidence': context}
-            if cell_sources:
-                payload["table_cell_sources"] = cell_sources
+            if cell_sources and spans is not None:
+                payload["table_cell_sources"] = cell_span_ids
             if spans is not None:
                 payload['inapplicable_checks'] = sorted(inapplicable_checks(candidate))
                 payload['spans'] = {key: {k: entry[k] for k in ('source_id', 'start', 'end', 'text')}

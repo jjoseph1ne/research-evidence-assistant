@@ -157,8 +157,9 @@ class TableExtractionTests(unittest.TestCase):
                 data = json.loads(messages[-1]["content"])
                 spans = data["spans"]
                 note = next(key for key, span in spans.items() if span["text"] == "All metrics are accuracy (%)")
-                result_cell = next(key for key, span in spans.items()
-                                   if span["source_id"] == data["table_cell_sources"]["result_mapping"])
+                result_cell = data["table_cell_sources"]["result_mapping"]
+                self.assertIn(result_cell, spans)
+                self.assertTrue(spans[result_cell]["source_id"].endswith(":cell:r2:c2"))
                 checks = {name: dict(status="supported", span_id=note, reason="Offline test response.")
                           for name in CHECKS}
                 checks["baseline_mapping"]["span_id"] = result_cell

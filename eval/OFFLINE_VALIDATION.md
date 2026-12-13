@@ -13,3 +13,19 @@ Use three cases with one extraction and at most one review each. Stop at six cal
 - DEV-CELL: a new synthetic table comparing Model Y baseline and tuned throughput, 100 → 135 fps, with a neighboring model and dataset as distractors. Require references to the chosen baseline and result cells.
 
 Virginia qwen4-max, thinking disabled, 2,048 output tokens per request. At the existing planning rates of USD 1.50 and 4.50 per million input and output tokens, 65,536 input allowance per call and six total calls imply an estimated reserve of USD 0.64512. Proposed transport cap USD 0.65. Actual provider metering may differ. No call has been made in this stage.
+
+## Review protocol follow-up
+
+The original three-case recording validated one candidate per case. All three
+audits were unavailable. Reapplying the parser offline shows that P02's named
+bare array can be decoded, but its source locators are invalid Span IDs.
+DEV-MIX and DEV-CELL omitted the check names. The new prompt supplies exact
+cell Span IDs and retains strict name and citation validation. JSON object
+mode remains in use; native strict schema was not verified for this endpoint.
+DEV-MIX deliberately conflicts with its blanket percent annotation. A
+citation-backed contradiction is the expected finding for this synthetic case.
+
+Proposed next recording: replay the three extractions and dispatch at most
+three Virginia Qwen Max audits, one per case, no retries, USD 0.65 reserved
+ceiling. Preserve new failures and freeze code while recording. Previously
+frozen independent papers are outside this run.

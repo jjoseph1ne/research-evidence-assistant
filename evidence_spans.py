@@ -40,7 +40,9 @@ def exact_citations(reply, spans):
 def normalize_named_checks(reply, expected):
     """Convert a complete named-check list without changing any judgment."""
     if isinstance(reply, list):
-        items, key, conflicts = reply, 'name', []
+        items, key, conflicts = reply, 'check', []
+        if reply and all(isinstance(item, dict) and 'name' in item for item in reply):
+            key = 'name'
     elif isinstance(reply, dict) and set(reply) == {'checks', 'conflicts'} and isinstance(reply['checks'], list):
         items, key, conflicts = reply['checks'], 'check', reply['conflicts']
     else:
