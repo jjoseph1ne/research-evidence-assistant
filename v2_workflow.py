@@ -11,6 +11,7 @@ import tempfile
 from uuid import uuid4
 
 from claim_review import review_bundle
+from table_extraction import bind_table, table_index
 from retrieval_context import build_context
 from evidence_coverage import inspect_evidence
 from lesson_01 import load_evidence
@@ -202,6 +203,11 @@ class V2Workflow:
             inspection = run["inspections"][candidate["inspection_index"]]
             original = validate_results({"results": [{k: structured[k] for k in FIELDS}],
                                          "missing_evidence": []}, inspection)["results"][0]
+            if "table_binding" in candidate:
+                html = Path(self.papers[run["paper_id"]]["path"]).read_text(encoding="utf-8")
+                bound = bind_table(candidate["table_binding"], table_index(html, inspection))
+                if bound != {key: structured[key] for key in FIELDS}:
+                    raise ValueError("Table binding differs from the selected artifact")
             records = [run["evidence"].get(eid) for eid in claim["supporting_evidence_ids"]]
             if (original != structured or claim["claim_id"] != structured["claim_id"]
                     or claim["text"] != structured["quote"] or len(records) != 1
@@ -311,7 +317,11 @@ class V2Workflow:
                 replies.append(content)
             return reply
         try:
-            claims = extract_results(inspection, api_key, capture, intent=intent, span_protocol=span_protocol)
+            table_html = None
+            if span_protocol and any(e.get("kind") == "table" for e in inspection["evidence"]):
+                table_html = Path(self.papers[run["paper_id"]]["path"]).read_text(encoding="utf-8")
+            claims = extract_results(inspection, api_key, capture, intent=intent,
+                                     span_protocol=span_protocol, table_html=table_html)
         except (ValueError, RuntimeError, OSError, TypeError, KeyError) as exc:
             run["events"].append({"type": "extraction_unavailable", "at": now(),
                                   "error": type(exc).__name__, "empty_reason": "extraction_failure", "raw_replies": replies})
@@ -323,10 +333,14 @@ class V2Workflow:
             if any(x["claim"]["claim_id"] == item["claim_id"] for x in run["candidates"]):
                 continue
             self._add_candidate(run, inspection, ids, item)
+            binding = claims.get("table_bindings", {}).get(item["claim_id"])
+            if binding is not None:
+                run["candidates"][-1]["table_binding"] = binding
         run["events"].append({"type": "extraction", "at": now(),
                               "claim_ids": [x["claim_id"] for x in claims["results"]],
                               "missing_evidence": claims["missing_evidence"], "empty_reason": claims.get("empty_reason", "none"),
                               "rejected_candidates": claims.get("rejected_candidates", []),
+                              "format_note": claims.get("format_note"),
                               "clarification_options": claims.get("clarification_options", []),
                               "research_intent": from_question(inspection["question"], intent), "raw_replies": replies})
         self.store.save(run)
@@ -452,6 +466,8 @@ class V2Workflow:
         prior = next((c for c in run["candidates"] if c["claim"]["claim_id"] == claim_id), None)
         if prior is None or prior["inspection_index"] != len(run["inspections"]) - 1:
             raise ValueError("Revision requires a candidate from the current inspection")
+        if "table_binding" in prior:
+            raise ValueError("Table-bound claims must be re-extracted by selecting cells")
         inspection, _ = self._latest_bundle(run)
         item = {k: prior["structured"][k] for k in FIELDS} | changes
         revised = validate_results({"results": [item], "missing_evidence": []}, inspection)["results"][0]
@@ -479,7 +495,9 @@ class V2Workflow:
             claims.append({"claim": deepcopy(claim), "structured": deepcopy(candidate["structured"]),
                            "reviews": deepcopy(candidate["reviews"]),
                            "review_status": candidate["reviews"][-1]["review_status"] if candidate["reviews"] else "not_reviewed",
-                           "objections": objection_view(run, candidate)})
+                           "objections": objection_view(run, candidate),
+                           **({"table_binding": deepcopy(candidate["table_binding"])}
+                              if "table_binding" in candidate else {})})
         if final and not claims:
             raise ValueError("No human-verified, unobstructed claims for final export")
         return {"export_type": "final_findings" if final else "draft_with_unresolved_states",

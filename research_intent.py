@@ -1,12 +1,13 @@
 """Question-only research intent. Unspecified slots stay unknown."""
 import re
 
-FIELDS = ('goal', 'comparison_variable', 'fixed_conditions', 'metric', 'evidence_requirements')
+FIELDS = ('goal', 'comparison_variable', 'fixed_conditions', 'metric', 'evidence_requirements', 'subject')
 
 
 def from_question(question, specified=None):
     intent = dict.fromkeys(FIELDS, 'unknown')
     intent['goal'] = question
+    intent.pop('subject')
     # Explicit fronted scope is a condition, never a comparator.
     scope = re.match(r'^(?:under|within|with) ([^,]+),', question, flags=re.I)
     if scope:

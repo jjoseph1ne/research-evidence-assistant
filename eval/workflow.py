@@ -37,7 +37,7 @@ def run_workflow(dataset, labels, transport, version, snapshots):
             prediction = {"status": "empty"}
             if inspection["evidence"]:
                 extraction = flow.extract(rid, consent=True, request_fn=transport,
-                                          api_key=api_key, span_protocol=True)
+                                          api_key=api_key, span_protocol=True, intent=task.get("intent"))
                 if extraction.get("candidate_count"):
                     reviews = flow.review(rid, consent=True, request_fn=transport,
                                           api_key=api_key, citation_protocol="span_v1")["results"]

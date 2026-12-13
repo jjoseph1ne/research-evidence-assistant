@@ -164,6 +164,9 @@ def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3
             if legacy_list:
                 parsed = normalize_named_checks(parsed, CHECKS)
                 record['format_note'] = 'legacy_array_conflicts_unreported'
+            elif spans is not None and isinstance(parsed, dict) and isinstance(parsed.get("checks"), list):
+                parsed = normalize_named_checks(parsed, CHECKS)
+                record["format_note"] = "named_checks_array"
             reviewed = validate_review(exact_citations(parsed, spans) if spans is not None else parsed, context,
                                        inapplicable=inapplicable_checks(candidate) if spans is not None else ())
         except (ValueError, RuntimeError, OSError, KeyError, TypeError, AttributeError) as exc:

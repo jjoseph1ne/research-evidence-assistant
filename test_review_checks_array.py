@@ -1,0 +1,33 @@
+import unittest
+
+from claim_review import CHECKS, validate_review
+from evidence_spans import exact_citations, normalize_named_checks, spans_for
+
+
+class ReviewChecksArrayTests(unittest.TestCase):
+    def setUp(self):
+        self.context = [{"id": "S4.T1", "text": "Baseline 10, adjusted 15.", "sha256": "a" * 64}]
+        self.spans = spans_for(self.context, "b" * 64)
+        self.items = [{"check": name, "status": "supported", "span_id": next(iter(self.spans)),
+                       "reason": "The selected span supports this check."} for name in CHECKS]
+        self.items[CHECKS.index("unit")].update(status="uncertain", span_id="", reason="Unit not printed.")
+
+    def test_preserves_uncertainty_and_conflicts(self):
+        conflict = {"span_id": next(iter(self.spans)), "reason": "Check the experimental scope."}
+        normalized = normalize_named_checks({"checks": self.items, "conflicts": [conflict]}, CHECKS)
+        checked = validate_review(exact_citations(normalized, self.spans), self.context)
+        self.assertEqual(checked["checks"]["unit"],
+                         {"status": "uncertain", "source_id": "", "quote": "", "reason": "Unit not printed."})
+        self.assertEqual(checked["conflicts"][0]["reason"], conflict["reason"])
+
+    def test_rejects_missing_duplicate_unknown_and_extra_checks(self):
+        for items in (self.items[:-1], self.items[:-1] + self.items[:1],
+                      self.items[:-1] + [dict(self.items[-1], check="unknown")], self.items + self.items[:1]):
+            with self.subTest(items=items), self.assertRaises(ValueError):
+                normalize_named_checks({"checks": items, "conflicts": []}, CHECKS)
+
+    def test_invalid_span_is_still_rejected(self):
+        self.items[0]["span_id"] = "span:invalid"
+        normalized = normalize_named_checks({"checks": self.items, "conflicts": []}, CHECKS)
+        with self.assertRaisesRegex(ValueError, "Span not in frozen review context"):
+            exact_citations(normalized, self.spans)

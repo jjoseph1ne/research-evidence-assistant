@@ -39,21 +39,25 @@ def exact_citations(reply, spans):
 
 def normalize_named_checks(reply, expected):
     """Convert a complete named-check list without changing any judgment."""
-    if not isinstance(reply, list):
+    if isinstance(reply, list):
+        items, key, conflicts = reply, 'name', []
+    elif isinstance(reply, dict) and set(reply) == {'checks', 'conflicts'} and isinstance(reply['checks'], list):
+        items, key, conflicts = reply['checks'], 'check', reply['conflicts']
+    else:
         return reply
+    if not isinstance(conflicts, list):
+        raise ValueError('Invalid conflicts list')
     checks = {}
-    for item in reply:
-        if not isinstance(item, dict) or set(item) != {'name','status','span_id','reason'}:
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {key, 'status', 'span_id', 'reason'}:
             raise ValueError('Ambiguous named checks array')
-        name = item['name']
+        name = item[key]
         if not isinstance(name, str) or name not in expected or name in checks:
             raise ValueError('Unknown or duplicate check')
-        checks[name] = {k:v for k,v in item.items() if k != 'name'}
+        checks[name] = {k: v for k, v in item.items() if k != key}
     if checks.keys() != set(expected):
         raise ValueError('Incomplete named checks')
-    # A bare list does not assert the absence of conflicts. Keep such a
-    # historical response on the human-review path.
-    return {'checks':checks,'conflicts':[]}
+    return {'checks': checks, 'conflicts': conflicts}
 
 
 def normalize_single_verdict(reply, claim):

@@ -1,0 +1,77 @@
+"""Conservative ID selection for rectangular comparison tables."""
+import re
+from decimal import Decimal
+
+from lesson_01 import Tables
+from readiness.schema import canonical_hash
+
+NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
+MEASUREMENT = re.compile(
+    rf"(?P<value>{NUMBER})(?:\s*(?P<unit>%|[a-zA-Zµμ][a-zA-Zµμ/]*))?"
+    rf"(?:\s*\(\s*(?P<delta>[+-](?:\d+(?:\.\d+)?|\.\d+))\s*\))?"
+)
+SELECTORS = {"table_id", "subject_column_id", "group_column_id", "value_column_id",
+             "baseline_row_id", "result_row_id", "baseline_cell_id", "result_cell_id"}
+
+
+def table_index(html, inspection):
+    if not html:
+        return {}
+    parser = Tables()
+    parser.feed(html)
+    evidence = {e["id"]: e for e in inspection["evidence"] if e.get("kind") == "table" and not e["truncated"]}
+    index = {}
+    for table, (_, flattened) in zip(parser.tables, parser.rows, strict=True):
+        source = evidence.get(table["id"])
+        grid = table["grid"]
+        if (not source or flattened != source["text"] or table["merged"] or table["equation"]
+                or len(grid) < 3 or len(grid[0]) < 3 or any(len(row) != len(grid[0]) for row in grid)):
+            continue
+        key = "table:" + canonical_hash([source["url"], source["artifact_text_sha256"], grid])
+        columns = {f"c{i}": label for i, label in enumerate(grid[0])}
+        rows = {f"r{i}": {col: {"id": f"r{i}:{col}", "text": value}
+                          for col, value in zip(columns, row, strict=True)}
+                for i, row in enumerate(grid[1:], 1)}
+        index[key] = {"columns": columns, "rows": rows, "source": source}
+    return index
+
+
+def bind_table(selection, index, subject="unknown"):
+    if set(selection) != SELECTORS or any(not isinstance(v, str) for v in selection.values()):
+        raise ValueError("Expected table, row, column and cell IDs only")
+    try:
+        table = index[selection["table_id"]]
+        rows, columns = table["rows"], table["columns"]
+        base, result = (rows[selection[k]] for k in ("baseline_row_id", "result_row_id"))
+        subject_col, group_col, val_col = (selection[k] for k in
+                                           ("subject_column_id", "group_column_id", "value_column_id"))
+        cells = base[val_col], result[val_col]
+        groups = base[group_col]["text"], result[group_col]["text"]
+        header = columns[val_col]
+        subject_values = []
+        for target in (selection["baseline_row_id"], selection["result_row_id"]):
+            # Blank cells in a leading group column continue the nearest named group.
+            subject_values.append(next((row[subject_col]["text"] for row in
+                                        reversed(list(rows.values())[:int(target[1:])])
+                                        if row[subject_col]["text"]), ""))
+    except (KeyError, IndexError) as exc:
+        raise ValueError("Unknown table, row or column ID") from exc
+    if (len({subject_col, group_col, val_col}) != 3 or subject_col != "c0"
+            or base is result or not all(groups) or groups[0] == groups[1] or not header
+            or not subject_values[0] or subject_values[0] != subject_values[1]):
+        raise ValueError("Rows do not bind distinct comparisons for one subject")
+    if subject != "unknown" and subject_values[0].casefold() != subject.casefold():
+        raise ValueError("Selected table rows do not match the required subject")
+    if [cell["id"] for cell in cells] != [selection["baseline_cell_id"], selection["result_cell_id"]]:
+        raise ValueError("Cell does not belong to the chosen row and column")
+    first, second = (MEASUREMENT.fullmatch(cell["text"]) for cell in cells)
+    if not first or not second or first["delta"]:
+        raise ValueError("Expected one measurement per cell")
+    if second["delta"] and Decimal(second["value"]) - Decimal(first["value"]) != Decimal(second["delta"]):
+        raise ValueError("Parenthetical change does not match the selected baseline")
+    if first["unit"] != second["unit"]:
+        raise ValueError("Selected measurements use different units")
+    source = table["source"]
+    return dict(metric=header, task=subject_values[0], baseline=groups[0], configuration=groups[1],
+                baseline_value=first["value"], result_value=second["value"],
+                unit=first["unit"] or "not_reported", source_id=source["id"], quote=source["text"])

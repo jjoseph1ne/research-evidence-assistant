@@ -262,7 +262,9 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
             return flow.inspect(rid, body.get("concepts", []))
         if action in {"extract", "review"}:
             request, key = model(body)
-            return getattr(flow, action)(rid, consent=True, request_fn=request, api_key=key)
+            if action == "extract":
+                return flow.extract(rid, consent=True, request_fn=request, api_key=key, span_protocol=True)
+            return flow.review(rid, consent=True, request_fn=request, api_key=key)
         if action == "decision":
             return flow.decide(rid, body.get("claim_id"), body.get("decision"), body.get("reason"))
         if action == "resolve_objection":
