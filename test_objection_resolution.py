@@ -41,6 +41,8 @@ class ObjectionTests(unittest.TestCase):
             flow.resolve_objection(rid, cid, oid, "dismissed", "Read full source", actor="human")
             after = store.get(rid)
             self.assertEqual(after["events"][:len(before["events"])], before["events"])
+            self.assertEqual([event["type"] for event in after["events"][len(before["events"]):]],
+                             ["objection_resolution"])
             self.assertEqual(after["candidates"][0]["objections"], [legacy])
             with self.assertRaisesRegex(ValueError, "resolved"):
                 flow.resolve_objection(rid, cid, oid, "confirmed", "Changed mind", actor="human")
@@ -57,3 +59,13 @@ class ObjectionTests(unittest.TestCase):
             self.assertEqual(flow.get(rid)["candidates"][0]["claim"]["human_approval_status"], "rejected")
             with self.assertRaisesRegex(ValueError, "No human-verified"):
                 flow.export(rid, final=True)
+
+    def test_identical_legacy_objections_keep_separate_ids(self):
+        from v2_workflow import objection_view
+
+        old = {"type": "truncated_source"}
+        run = {"events": [], "created_at": "2026-01-01"}
+        candidate = {"claim": {"claim_id": "claim"}, "objections": [old.copy(), old.copy()]}
+        first, second = objection_view(run, candidate)
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual(candidate["objections"], [old, old])

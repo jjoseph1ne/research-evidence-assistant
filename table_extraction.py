@@ -98,17 +98,27 @@ def explicit_unit(selection, index):
     table = index[selection["table_id"]]
     header = table["columns"][selection["value_column_id"]]
     header_match = re.search(r"(?:[\[(](" + UNIT + r")[)\]]|\s(" + UNIT + r"))\s*$", header, re.I)
-    declarations = []
     if header_match:
-        declarations.append(dict(unit=next(x for x in header_match.groups() if x), origin="column_header", text=header))
+        unit = next(x for x in header_match.groups() if x)
+        if header_match.group(1) or len(unit) != 1 or not unit.isalpha():
+            return dict(unit=unit, origin="column_header", text=header)
+    declarations = []
+    if any(re.search(r"\b(?:except|excluding|unless|other than)\b", note, re.I) for note in table["notes"]):
+        return None
     for note in table["notes"]:
+        common = re.search(r"\ball values are in (seconds|milliseconds)\b|"
+                           r"\baccuracy is reported in (%) for all columns\b", note, re.I)
+        if common:
+            declarations.append(dict(unit=next(x for x in common.groups() if x),
+                                     origin="table_annotation", text=common[0]))
+            continue
         match = re.search(r"\b(?:all (?:metrics|values|results|measurements) (?:are|in|use)|units?\s*:)"
                           r"[^.!?]{0,60}?(?:[([](" + UNIT + r")[)\]]|\bin\s+(" + UNIT + r")|\s(" + UNIT + r"))"
                           r"(?=\s*(?:[.,;]|$))", note, re.I)
         if match:
-            declarations.append(dict(unit=next(x for x in match.groups() if x), origin="table_annotation", text=note))
+            declarations.append(dict(unit=next(x for x in match.groups() if x), origin="table_annotation", text=match[0]))
     if len({d["unit"].casefold() for d in declarations}) > 1:
-        raise ValueError("Conflicting table unit declarations")
+        return None
     return declarations[0] if declarations else None
 
 

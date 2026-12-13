@@ -51,7 +51,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("inputs", "labels", "config", "cassette", "output"):
         parser.add_argument(name, type=Path)
-    parser.add_argument("--retrieval-version", choices=("provided_evidence", "lexical_v1", "hybrid_v1", "hybrid_v2"))
+    parser.add_argument("--retrieval-version", choices=("provided_evidence", "lexical_v1", "hybrid_v1", "hybrid_v2", "hybrid_v3"))
     parser.add_argument("--snapshots", type=Path, help="Enable the application workflow")
     parser.add_argument("--record-workflow", action="store_true")
     parser.add_argument("--approve-paid", action="store_true")

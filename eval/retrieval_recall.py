@@ -63,7 +63,7 @@ def main():
     print(json.dumps({"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                       "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
                       "results": [evaluate(data, args.snapshots, version, args.k, args.vector_cache, args.embedding_model)
-                      for version in ("lexical_v1", "hybrid_v1", "hybrid_v2")]}, indent=2))
+                      for version in ("lexical_v1", "hybrid_v1", "hybrid_v2", "hybrid_v3")]}, indent=2))
 
 
 if __name__ == "__main__":

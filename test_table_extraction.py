@@ -87,7 +87,7 @@ class TableExtractionTests(unittest.TestCase):
         result = self.resolve(self.selection)
         self.assertEqual(result["results"][0]["unit"], "%")
         self.assertEqual(explicit_unit(self.selection, self.tables),
-                         {"unit": "%", "origin": "table_annotation", "text": table["notes"][0]})
+                         {"unit": "%", "origin": "table_annotation", "text": table["notes"][0].rstrip(".")})
 
     def test_detects_additional_units_without_matching_possessives(self):
         from table_extraction import has_external_unit_context
@@ -103,3 +103,70 @@ class TableExtractionTests(unittest.TestCase):
         self.assertTrue(has_external_unit_context(self.selection, self.tables))
         table["notes"] = ["The model's scores are shown."]
         self.assertFalse(has_external_unit_context(self.selection, self.tables))
+
+    def test_column_units_take_precedence_and_ambiguous_notes_abstain(self):
+        from table_extraction import explicit_unit
+
+        table = self.tables[self.selection["table_id"]]
+        table["notes"] = ["All metrics are accuracy (%)."]
+        table["columns"].update(c2="Accuracy (%)", c3="Latency (ms)")
+        self.assertEqual(explicit_unit(self.selection, self.tables)["unit"], "%")
+        self.assertEqual(explicit_unit(self.selection | {"value_column_id": "c3"}, self.tables)["unit"], "ms")
+        table["columns"]["c2"] = "AQuA"
+        table["notes"] = ["All metrics are accuracy (%), except AQuA which reports F1."]
+        self.assertIsNone(explicit_unit(self.selection, self.tables))
+        table["notes"] = []
+        for header in ("Size M", "Rank x", "Top-1 s"):
+            table["columns"]["c2"] = header
+            self.assertIsNone(explicit_unit(self.selection, self.tables))
+        for header, unit in (("Params (M)", "M"), ("Time [s]", "s")):
+            table["columns"]["c2"] = header
+            self.assertEqual(explicit_unit(self.selection, self.tables)["unit"], unit)
+        table["columns"]["c2"] = "Accuracy"
+        for note, unit in (("All values are in seconds.", "seconds"),
+                           ("Accuracy is reported in % for all columns.", "%")):
+            table["notes"] = [note]
+            self.assertEqual(explicit_unit(self.selection, self.tables)["unit"], unit)
+
+    def test_real_workflow_checks_cell_citations_and_preserves_long_unit_note(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from claim_review import CHECKS
+        from v2_workflow import V2Store, V2Workflow
+
+        html = '<figure>' + self.html + '<p class="table-note">' + ('Background. ' * 80) + 'All metrics are accuracy (%).</p></figure>'
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "paper.html"
+            path.write_text(html)
+            flow = V2Workflow({"paper": {"title": "Comparison", "path": path, "url": "https://example.org/"}},
+                              V2Store(Path(tmp) / "runs"),
+                              rows_fn=lambda _: [("S4.T1", self.inspection["evidence"][0]["text"])])
+            rid = flow.start("Compare Model X scores on Set A.", "paper")["id"]
+            flow.inspect(rid)
+
+            def extraction(messages, _):
+                tables = json.loads(messages[-1]["content"])["extraction_tables"]
+                return {"content": json.dumps({"results": [self.selection | {"table_id": next(iter(tables))}],
+                                               "missing_evidence": [], "empty_reason": "none"})}
+
+            result = flow.extract(rid, consent=True, api_key="offline", request_fn=extraction, span_protocol=True)
+            self.assertEqual(result["claims"]["results"][0]["unit"], "%")
+
+            def audit(messages, _):
+                data = json.loads(messages[-1]["content"])
+                spans = data["spans"]
+                note = next(key for key, span in spans.items() if span["text"] == "All metrics are accuracy (%)")
+                result_cell = next(key for key, span in spans.items()
+                                   if span["source_id"] == data["table_cell_sources"]["result_mapping"])
+                checks = {name: dict(status="supported", span_id=note, reason="Offline test response.")
+                          for name in CHECKS}
+                checks["baseline_mapping"]["span_id"] = result_cell
+                checks["result_mapping"]["span_id"] = result_cell
+                return {"content": json.dumps({"checks": checks, "conflicts": []})}
+
+            reviewed = flow.review(rid, consent=True, api_key="offline", request_fn=audit)["results"][0]
+            self.assertEqual(reviewed["cell_citation_mismatches"], ["baseline_mapping"])
+            self.assertEqual(reviewed["review"]["checks"]["baseline_mapping"]["status"], "uncertain")
+            self.assertEqual(reviewed["model_review"]["checks"]["baseline_mapping"]["status"], "supported")
+            self.assertEqual(reviewed["review_status"], "uncertain_requires_review")

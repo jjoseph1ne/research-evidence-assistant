@@ -22,7 +22,7 @@ def tokens(text):
     return set(re.findall(r'[a-z]{3,}',text.lower())) - STOP
 
 
-HYBRID_VERSIONS = {"hybrid_v1", "hybrid_v2"}
+HYBRID_VERSIONS = {"hybrid_v1", "hybrid_v2", "hybrid_v3"}
 
 
 def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=None, version="lexical_v1", semantic_scores=None):
@@ -54,7 +54,8 @@ def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=No
         query_terms = search_terms(query)
         query_words = set(query_terms)
         docs = {key: search_terms(text) for key, text in items}
-        lexical = bm25(query_terms, docs)
+        body_scores = bm25(query_terms, docs)
+        lexical = body_scores.copy()
         for key, text in items:
             info = (context or {}).get(key, {})
             for field, weight in (("heading", .8), ("references", .9), ("neighbors", .4), ("introduction", .3)):
@@ -71,23 +72,29 @@ def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=No
         channels = {"bm25": lexical, "trigram": similarities}
         if semantic_scores is not None:
             channels["semantic"] = {key: semantic_scores[key] for key, _ in items}
-        if version == "hybrid_v2":
+        if version in {"hybrid_v2", "hybrid_v3"}:
             # Filter before ranking so a first-place weak match gains no RRF credit.
             thresholds = {"bm25": 0, "trigram": .15, "semantic": .5}
             channels = {name: {key: score for key, score in scores.items()
                                if score > 0 and score >= thresholds[name]}
                         for name, scores in channels.items()}
         fused = fuse(channels)
+        ordered = sorted(fused.items(), key=lambda item: (-item[1][0], item[0]))
+        if version == "hybrid_v3" and kind == "paragraph" and ordered:
+            strongest = min(body_scores, key=lambda key: (-body_scores[key], key))
+            if body_scores[strongest] > 0:
+                ordered = [(strongest, fused[strongest])] + [item for item in ordered if item[0] != strongest]
+
         if version == "hybrid_v1" and not fused and kind == "table" and items and re.search(
                 r"\b(?:compar\w*|metric\w*|score\w*|values?|error\w*|how many|how much|\d+)\b", query, re.I):
-            fused[min(docs)] = (0, {"table_fallback": {"score": 0, "rank": 1}})
+            ordered = [(min(docs), (0, {"table_fallback": {"score": 0, "rank": 1}}))]
         lookup = dict(items)
         return [dict(id=key, url=f"{source}#{key}", kind=kind, text=lookup[key][:6000],
                      truncated=len(lookup[key]) > 6000,
                      artifact_text_sha256=hashlib.sha256(lookup[key].encode()).hexdigest(),
                      matched_terms=sorted(words & tokens(lookup[key])),
                      retrieval_score=score, retrieval_channels=hits)
-                for key, (score, hits) in sorted(fused.items(), key=lambda item: (-item[1][0], item[0]))[:limit]]
+                for key, (score, hits) in ordered[:limit]]
 
     # Tables with task-related terms may be relevant; preserve complete rows or mark omissions.
     def select(items, kind):

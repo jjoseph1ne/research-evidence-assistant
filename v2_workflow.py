@@ -51,8 +51,8 @@ def objection_view(run, candidate):
             raise ValueError("Objection resolution history was rewritten")
         events[event["objection_id"]] = event
     result = {}
-    for raw in candidate["objections"]:
-        item = deepcopy(raw) if "id" in raw else objection(raw, run["created_at"])
+    for index, raw in enumerate(candidate["objections"]):
+        item = deepcopy(raw) if "id" in raw else objection({**raw, **({"legacy_index": index} if candidate["objections"].index(raw) != index else {})}, run["created_at"])
         validate_objection(item)
         if item["status"] != "open":
             raise ValueError("Stored objection resolutions must be append-only events")
@@ -150,7 +150,7 @@ class V2Workflow:
         return entry, digest, version
 
     def _context(self, run, rows):
-        if run["configuration"].get("retrieval") not in {"html_context_v1", "html_context_v2", "lexical_v1", "hybrid_v1", "hybrid_v2", "legacy_aliases", "legacy_rank_v2"}:
+        if run["configuration"].get("retrieval") not in {"html_context_v1", "html_context_v2", "lexical_v1", "hybrid_v1", "hybrid_v2", "hybrid_v3", "legacy_aliases", "legacy_rank_v2"}:
             return None
         raw = Path(self.papers[run["paper_id"]]["path"]).read_bytes()
         if hashlib.sha256(raw).hexdigest() != run["artifact_sha256"]:
@@ -196,7 +196,8 @@ class V2Workflow:
                 break
         else:
             raise ValueError("Inspection snapshot differs from the selected artifact")
-        run["configuration"]["retrieval"] = version
+        if version != run["configuration"]["retrieval"]:
+            run["configuration"]["resolved_retrieval"] = version
         for candidate in run["candidates"]:
             claim, structured = candidate["claim"], candidate["structured"]
             validate_claim(claim)
@@ -223,7 +224,7 @@ class V2Workflow:
         return run
 
     def start(self, question, paper, scope=None, *, retrieval="hybrid_v2"):
-        if retrieval not in {"lexical_v1", "hybrid_v1", "hybrid_v2"}:
+        if retrieval not in {"lexical_v1", "hybrid_v1", "hybrid_v2", "hybrid_v3"}:
             raise ValueError("Unknown retrieval version")
         if not isinstance(question, str) or not 5 <= len(question.strip()) <= 500:
             raise ValueError("Question must be 5–500 characters")
@@ -252,7 +253,7 @@ class V2Workflow:
         rows = list(self.rows_fn(run["paper_id"]))
         inspection = inspect_evidence(run["question"], rows,
                                       run["paper_url"], concepts, limit=limit, context=self._context(run, rows),
-                                      version=run["configuration"]["retrieval"])
+                                      version=run["configuration"].get("resolved_retrieval", run["configuration"]["retrieval"]))
         if limit != 4:
             inspection["limit"] = limit
         inspection["paper"] = run["paper_id"]
@@ -406,14 +407,17 @@ class V2Workflow:
                 cid = candidate["claim"]["claim_id"]
                 table = tables[binding["table_id"]]
                 annotations[cid] = dict(source_id=table["source"]["id"], notes=table["notes"],
-                                        unit=explicit_unit(binding, tables))
+                                        unit=explicit_unit(binding, tables), cells={
+                    check: table["rows"][binding[role + "_row_id"]][binding["value_column_id"]]
+                    for check, role in (("baseline_mapping", "baseline"), ("result_mapping", "result"))
+                })
                 if (candidate["structured"]["unit"] == "not_reported"
                         and not has_external_unit_context(binding, tables)):
                     verified_unitless_claim_ids.add(cid)
         output = review_bundle(bundle, rows, run["paper_url"],
                                run["paper_id"], api_key, request_fn, max_claims, context=self._context(run, rows),
                                artifact=run["artifact_sha256"] if citation_protocol == "span_v1" else None,
-                               retrieval_version=run["configuration"]["retrieval"],
+                               retrieval_version=run["configuration"].get("resolved_retrieval", run["configuration"]["retrieval"]),
                                verified_unitless_claim_ids=verified_unitless_claim_ids, table_annotations=annotations)
         run["consents"].append({"type": "paid_review", "at": now(), "max_calls": max_claims})
         by_id = {x["claim"]["claim_id"]: x for x in indexed}
@@ -457,7 +461,12 @@ class V2Workflow:
         if resolution == "dismissed" and item["kind"] == "reversed_direction":
             raise ValueError("Confirm or revise a reversed direction")
         decision = "rejected" if resolution == "confirmed" else candidate["claim"]["human_approval_status"]
-        self._record_decision(run, candidate, decision, reason)
+        if decision != candidate["claim"]["human_approval_status"]:
+            self._record_decision(run, candidate, decision, reason)
+        else:
+            history = candidate["claim"]["revision_history"]
+            history.append(dict(revision=len(history) + 1, actor="human", timestamp=now(), rationale=reason))
+
         run["events"].append(dict(type="objection_resolution", at=now(), claim_id=claim_id,
                                   objection_id=objection_id, resolution=resolution, reason=reason, actor="human"))
         self.store.save(run)

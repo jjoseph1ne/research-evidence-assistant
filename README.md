@@ -69,3 +69,10 @@ See [deployment notes](DEPLOYMENT.md) for hosting and safety boundaries.
 ## Third-party notices
 
 The vendored K-Dense paper-lookup Atom parser is distributed under its [MIT license](vendor/paper_lookup/LICENSE). The replay links to research papers on arXiv and includes short project-written source summaries. Paper snapshots and figures are kept outside the release.
+
+The application currently uses lexical retrieval (BM25 and character trigrams).
+Embedding-based retrieval is available only through the offline evaluator.
+The optional `hybrid_v3` ranker preserves the strongest positive body-text BM25
+match in each paragraph bucket. The default `hybrid_v2` and saved snapshots retain
+their existing ranking. The [new paper snapshot commitments](eval/independent-snapshots.sha256)
+are reserved for future independent evaluation.

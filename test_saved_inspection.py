@@ -26,9 +26,13 @@ class SavedInspectionTests(unittest.TestCase):
             )
             store.save(old, create=True)
             reopened = flow.get(old["id"])
-            self.assertEqual(reopened["configuration"]["retrieval"], "legacy_aliases")
+            self.assertEqual(reopened["configuration"]["resolved_retrieval"], "legacy_aliases")
             self.assertEqual(reopened["inspections"], old["inspections"])
             self.assertEqual(store.get(old["id"]), old)
+            flow.inspect(old["id"], limit=1)
+            config = store.get(old["id"])["configuration"]
+            self.assertEqual(config["retrieval"], old["configuration"]["retrieval"])
+            self.assertEqual(config["resolved_retrieval"], "legacy_aliases")
 
             new = flow.start(old["question"], old["paper_id"])
             flow.inspect(new["id"], limit=1)
