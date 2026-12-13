@@ -11,7 +11,7 @@ import tempfile
 from uuid import uuid4
 
 from claim_review import review_bundle
-from table_extraction import bind_table, table_index
+from table_extraction import bind_table, has_external_unit_context, table_index
 from retrieval_context import build_context
 from evidence_coverage import inspect_evidence
 from lesson_01 import load_evidence
@@ -388,12 +388,20 @@ class V2Workflow:
             "validation_status": "structural_checks_passed", "semantic_status": "pending_human_review",
             "coverage_status": inspection["coverage_status"]}}
         rows = list(self.rows_fn(run["paper_id"]))
+        unitless = [x for x in indexed if "table_binding" in x and x["structured"]["unit"] == "not_reported"]
+        verified_unitless_claim_ids = set()
+        if unitless:
+            html = Path(self.papers[run["paper_id"]]["path"]).read_text(encoding="utf-8")
+            tables = table_index(html, inspection)
+            verified_unitless_claim_ids = {
+                x["claim"]["claim_id"] for x in unitless
+                if not has_external_unit_context(x["table_binding"], tables)
+            }
         output = review_bundle(bundle, rows, run["paper_url"],
                                run["paper_id"], api_key, request_fn, max_claims, context=self._context(run, rows),
                                artifact=run["artifact_sha256"] if citation_protocol == "span_v1" else None,
                                retrieval_version=run["configuration"]["retrieval"],
-                               verified_unitless_claim_ids={x["claim"]["claim_id"] for x in indexed
-                                   if "table_binding" in x and x["structured"]["unit"] == "not_reported"})
+                               verified_unitless_claim_ids=verified_unitless_claim_ids)
         run["consents"].append({"type": "paid_review", "at": now(), "max_calls": max_claims})
         by_id = {x["claim"]["claim_id"]: x for x in indexed}
         for result in output["results"]:

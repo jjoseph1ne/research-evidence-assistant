@@ -82,6 +82,7 @@ class Tables(HTMLParser):
         super().__init__()
         self.stack = []
         self.captions = {}
+        self.notes = {}
         self.tables = []
         self.serial = 0
 
@@ -94,8 +95,11 @@ class Tables(HTMLParser):
         attrs = dict(attrs)
         self.serial += 1
         node = {"tag": tag, "key": self.serial}
-        if tag in {"caption", "figcaption"}:
+        classes = attrs.get("class", "").split()
+        if tag in {"caption", "figcaption"} or any(
+                re.search(r"(?:table.?note|tablenote|footnote|ltx_note)", name, re.I) for name in classes):
             node["parts"] = []
+            node["note"] = tag not in {"caption", "figcaption"}
             node["owner"] = self.stack[-1]["key"] if self.stack else None
         elif tag == "table":
             parent = self._active("table")
@@ -125,6 +129,9 @@ class Tables(HTMLParser):
         cap = self._active("figcaption") or self._active("caption")
         if cap is not None:
             cap["parts"].append(data)
+        note = next((node for node in reversed(self.stack) if node.get("note")), None)
+        if note is not None:
+            note["parts"].append(data)
         table = self._active("table")
         if table is not None and table["cell_parts"] is not None:
             table["cell_parts"].append(data)
@@ -138,6 +145,9 @@ class Tables(HTMLParser):
             return
         node = self.stack[pos]
         table = self._active("table")
+        if node.get("note"):
+            text = " ".join(" ".join(node["parts"]).split())
+            self.notes.setdefault(node["owner"], []).append(text)
         if tag in {"figcaption", "caption"}:
             text = " ".join(" ".join(node["parts"]).split())
             self.captions.setdefault(node["owner"], []).append(text)

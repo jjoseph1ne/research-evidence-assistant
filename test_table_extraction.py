@@ -13,6 +13,7 @@ class TableExtractionTests(unittest.TestCase):
         <tr><td>Model X</td><td>Standard</td><td>10</td><td>20</td></tr>
         <tr><td></td><td>Adjusted</td><td>15 (+5)</td><td>25</td></tr>
         <tr><td>Model Y</td><td>Adjusted</td><td>16</td><td>26</td></tr></table>"""
+        self.html = html
         parser = Tables()
         parser.feed(html)
         locator, text = parser.rows[0]
@@ -58,3 +59,22 @@ class TableExtractionTests(unittest.TestCase):
         self.assertEqual(rejected["results"], [])
         with self.assertRaisesRegex(ValueError, "Invalid missing evidence list"):
             resolve_extraction([dict(envelope, missing_evidence=None)], self.inspection, tables=self.tables)
+
+    def test_header_and_table_notes_block_missing_unit_exemption(self):
+        from table_extraction import has_external_unit_context
+
+        self.assertFalse(has_external_unit_context(self.selection, self.tables))
+        table = self.tables[self.selection["table_id"]]
+        table["columns"]["c2"] = "Accuracy (%)"
+        self.assertTrue(has_external_unit_context(self.selection, self.tables))
+        table["columns"]["c2"] = "Accuracy"
+        for note in ("Results shown as percentages.", "Measurements in ms."):
+            table["notes"] = [note]
+            self.assertTrue(has_external_unit_context(self.selection, self.tables))
+
+    def test_associated_html_note_is_seen_without_changing_flattened_evidence(self):
+        from table_extraction import has_external_unit_context
+
+        html = '<figure>' + self.html + '<p class="table-note">Measurements in ms.</p></figure>'
+        index = table_index(html, self.inspection)
+        self.assertTrue(has_external_unit_context(self.selection, index))

@@ -32,7 +32,10 @@ def table_index(html, inspection):
         rows = {f"r{i}": {col: {"id": f"r{i}:{col}", "text": value}
                           for col, value in zip(columns, row, strict=True)}
                 for i, row in enumerate(grid[1:], 1)}
-        index[key] = {"columns": columns, "rows": rows, "source": source}
+        owners = [table["key"], *table["ancestors"][-2:]]
+        notes = [text for owner in owners for text in
+                 (*parser.captions.get(owner, []), *parser.notes.get(owner, []))]
+        index[key] = {"columns": columns, "rows": rows, "source": source, "notes": notes}
     return index
 
 
@@ -75,3 +78,20 @@ def bind_table(selection, index, subject="unknown"):
     return dict(metric=header, task=subject_values[0], baseline=groups[0], configuration=groups[1],
                 baseline_value=first["value"], result_value=second["value"],
                 unit=first["unit"] or "not_reported", source_id=source["id"], quote=source["text"])
+
+
+# Trust only explicit markers here. Unrecognized parenthetical column
+# qualifiers and relevant table annotations remain for a human to inspect.
+UNIT_MARKER = re.compile(
+    r"%|\b(?:percent(?:ages?)?|units?|basis points|milliseconds?|seconds?|minutes?|hours?|"
+    r"meters?|metres?|kilograms?|bytes?|tokens per second)\b|"
+    r"(?<!\w)(?:ms|s|us|µs|ns|Hz|kHz|MHz|GHz|dB|fps|MB|GB|mm|cm|kg)(?!\w)",
+    re.I,
+)
+
+
+def has_external_unit_context(selection, index):
+    table = index[selection["table_id"]]
+    header = table["columns"][selection["value_column_id"]]
+    return bool(UNIT_MARKER.search(header) or re.search(r"[\[(]", header)
+                or any(UNIT_MARKER.search(note) for note in table["notes"]))

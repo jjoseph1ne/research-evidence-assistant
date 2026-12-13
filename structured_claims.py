@@ -246,7 +246,7 @@ def extraction_messages(inspection, intent=None, *, tables=None):
     return [{'role':'system','content':prompt},{'role':'user','content':json.dumps({
         'question':inspection['question'],
         'research_intent':scoped,
-        **({'extraction_tables': {key: {k: v for k,v in table.items() if k != 'source'}
+        **({'extraction_tables': {key: {k: v for k,v in table.items() if k not in {'source', 'notes'}}
                                   for key,table in tables.items()}} if tables else {}),
         'extraction_spans':{key:{'text':value['text'],'source_id':value['id'],'truncated':value.get('truncated',False)}
                             for key,value in spans.items() if tables is None or value.get("kind") != "table"}},ensure_ascii=False)}]
