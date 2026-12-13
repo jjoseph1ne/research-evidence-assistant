@@ -28,9 +28,7 @@ def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=No
         words = tokens(text)
         aliases = (
             {'encode', 'encoding', 'embedding', 'embeddings', 'represented', 'representation'},
-            {'segment', 'segments', 'chaining', 'chain'},
             {'conditioning', 'condition', 'conditions'},
-            {'temporal', 'time', 'retiming'},
             {'compare', 'comparison', 'compares'},
         )
         return words | {min(group) for group in aliases if words & group}

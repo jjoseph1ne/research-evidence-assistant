@@ -97,11 +97,7 @@ class V2Workflow:
         raw = Path(self.papers[run["paper_id"]]["path"]).read_bytes()
         if hashlib.sha256(raw).hexdigest() != run["artifact_sha256"]:
             raise ValueError("Paper artifact changed during retrieval")
-        context = build_context(rows, raw.decode("utf-8"))
-        if run["configuration"]["retrieval"] == "html_context_v2":
-            for entry in context.values():
-                entry["rank_v2"] = True
-        return context
+        return build_context(rows, raw.decode("utf-8"))
 
     def _get(self, run_id):
         run = self.store.get(run_id)
