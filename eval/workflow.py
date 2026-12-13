@@ -1,4 +1,5 @@
 """Run the application workflow against local snapshots and a replay transport."""
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -7,8 +8,11 @@ from v2_workflow import V2Store, V2Workflow
 
 
 def run_workflow(dataset, labels, transport, version, snapshots):
-    if transport.approve_paid:
-        raise ValueError("Application evaluation is replay-only")
+    if transport.approve_paid and not transport.record_workflow:
+        raise ValueError("Application evaluation is replay-only unless recording is explicitly enabled")
+    api_key = os.environ.get("RESEARCH_MODEL_API_KEY") if transport.approve_paid else "offline-replay"
+    if not api_key:
+        raise ValueError("Set RESEARCH_MODEL_API_KEY locally")
     tasks = dataset["tasks"]
     ids = [task["id"] for task in tasks]
     if len(set(ids)) != len(ids) or set(ids) != set(labels):
@@ -33,10 +37,10 @@ def run_workflow(dataset, labels, transport, version, snapshots):
             prediction = {"status": "empty"}
             if inspection["evidence"]:
                 extraction = flow.extract(rid, consent=True, request_fn=transport,
-                                          api_key="offline-replay", span_protocol=True)
+                                          api_key=api_key, span_protocol=True)
                 if extraction.get("candidate_count"):
                     reviews = flow.review(rid, consent=True, request_fn=transport,
-                                          api_key="offline-replay", citation_protocol="span_v1")["results"]
+                                          api_key=api_key, citation_protocol="span_v1")["results"]
                     prediction = {"findings": [r["claim_id"] for r in reviews
                                                if r["review_status"] == "model_supported_pending_human"]}
                     if reviews and all(r["review_status"] == "review_unavailable" for r in reviews):

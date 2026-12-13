@@ -17,7 +17,8 @@ def run(inputs, labels, transport, retrieval_version, *, snapshots=None):
         predictions = run_chat(inputs, labels, transport)
         workflow = {}
     return dict(commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-                model=transport.config["model"], prompt_sha256=digest(transport.prompt_hashes),
+                model=transport.config["model"], cassette_sha256=digest(transport.records),
+                inputs_sha256=digest(inputs), labels_sha256=digest(labels), transport_events=transport.events, prompt_sha256=digest(transport.prompt_hashes),
                 retrieval_version=retrieval_version, requests=transport.requests,
                 live_requests=transport.live_requests, estimated_cost_upper_usd=transport.reserved_usd,
                 scores=grade(predictions, labels), predictions=predictions, **workflow)
@@ -51,7 +52,8 @@ def main():
     for name in ("inputs", "labels", "config", "cassette", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--retrieval-version", choices=("provided_evidence", "lexical_v1", "hybrid_v1", "hybrid_v2"))
-    parser.add_argument("--snapshots", type=Path, help="Enable the replay-only application workflow")
+    parser.add_argument("--snapshots", type=Path, help="Enable the application workflow")
+    parser.add_argument("--record-workflow", action="store_true")
     parser.add_argument("--approve-paid", action="store_true")
     parser.add_argument("--requests", type=int, default=0)
     parser.add_argument("--usd", type=float, default=0)
@@ -60,11 +62,13 @@ def main():
         parser.error("Paid mode requires positive request and cost ceilings")
     if args.output.exists():
         parser.error("Choose a new report path")
-    if args.snapshots and args.approve_paid:
-        parser.error("Application workflow mode is replay-only")
+    if args.record_workflow and not (args.snapshots and args.approve_paid and not args.cassette.exists()):
+        parser.error("Workflow recording requires snapshots, paid approval, and a new cassette path")
+    if args.snapshots and args.approve_paid and not args.record_workflow:
+        parser.error("Workflow recording requires --record-workflow")
     config = json.loads(args.config.read_text())
     transport = Transport(config, args.cassette, approve_paid=args.approve_paid,
-                          request_cap=args.requests, usd_cap=args.usd)
+                          request_cap=args.requests, usd_cap=args.usd, record_workflow=args.record_workflow)
     report = run(json.loads(args.inputs.read_text()), json.loads(args.labels.read_text()),
                  transport, args.retrieval_version or ("hybrid_v2" if args.snapshots else "provided_evidence"),
                  snapshots=args.snapshots)

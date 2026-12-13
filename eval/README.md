@@ -33,6 +33,18 @@ python3 -m eval.run eval/tasks/development.json eval/tasks/workflow_labels.json 
   /tmp/rea-workflow.json --snapshots eval/tasks/snapshots
 ```
 
-This replay-only mode calls `V2Workflow.inspect`, `V2Workflow.extract` with span selection, and `V2Workflow.review` with independent retrieval and Span ID citations. It verifies snapshot hashes and writes temporary application records. The report includes retrieved locators, extraction outcomes, the draft, review statuses and reconstructed quotes. Open-task labels list canonical claim IDs and are used only for scoring. The metric counts candidates supported by review and pending human approval.
+This mode defaults to replay and calls `V2Workflow.inspect`, `V2Workflow.extract` with span selection, and `V2Workflow.review` with independent retrieval and Span ID citations. It verifies snapshot hashes and writes temporary application records. The report includes retrieved locators, extraction outcomes, the draft, review statuses and reconstructed quotes. Open-task labels list canonical claim IDs and are used only for scoring. The metric counts candidates supported by review and pending human approval.
 
 The canned synthetic replies match the exact request hashes. D01 abstains before any model request. D02 consumes one extraction reply and one review reply, and its draft stays pending human approval. This reproduces the workflow and grading on public development cases. It provides no new measure of model performance.
+
+### Record a new run
+
+On a frozen dataset approved for sending to the configured model, use a new local
+cassette path and add `--record-workflow --approve-paid --requests N --usd AMOUNT`
+to the workflow command. Set `RESEARCH_MODEL_API_KEY` locally. The runner uses
+the same extraction and Span ID audit as replay. It records request fingerprints,
+response content and finish reason in the cassette. The report records usage
+when supplied, elapsed time, budget blocks, and input, label and cassette hashes.
+Never commit a live cassette before reviewing its contents and release rights.
+Replay with the same dataset, source hashes, model config and retrieval version,
+omitting all recording and approval flags.
