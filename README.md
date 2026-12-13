@@ -20,6 +20,8 @@ Open [the local replay](http://127.0.0.1:8766/). Choose a recorded research ques
 
 The original local UI is included. Its workshop fixture requires a locally supplied SpaceTimePilot HTML snapshot at `data/spacetimepilot.html`, obtained from the [author's arXiv paper](https://arxiv.org/html/2512.25075). With the snapshot in place, start it with `python3 research_app.py --fixture` and open port 8765. The fixture is scripted. Public hosting uses the independent replay entry point.
 
+Run the local regression tests with `python3 -m unittest discover`. They require no model credentials or paper snapshots.
+
 ## Core workflow
 
 - Plan a scoped query and retrieve evidence from versioned paper snapshots.
@@ -45,6 +47,8 @@ flowchart LR
 The frozen Qwen Max pilot used four held-out papers, 24 fixed statements, and six open research tasks. The fixed-evidence reviewer and its deterministic-check variant each matched 24/24 labels using shared model replies. The full workflow with independent retrieval matched 23/24. The pilot used 94 requests, with a usage-based estimated cost of $1.03.
 
 Rubric-based desk grading found 8 correct claims out of 9 emitted and 4 of 16 required conclusions covered across open tasks. Independent human task grading and human time measurement remain pending. The replay uses separate development cases. It reproduces saved states and decisions without sending model requests.
+
+The aggregate figures summarize a separate local evaluation. This repository includes the public replay and research workflow. The Qwen runner, held-out grading data, frozen paper snapshots, and raw evaluation logs are retained separately, so a clone cannot reproduce the reported pilot scores. The current local application removes example-specific ranking boosts and factual hints from its live prompt. The figures refer to the original frozen run.
 
 ## Known limitations
 

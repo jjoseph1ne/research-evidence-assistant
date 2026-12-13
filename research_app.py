@@ -281,7 +281,7 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
             self.end_headers()
             self.wfile.write(data)
 
-        def check_discovery_origin(self):
+        def check_local_origin(self):
             port = self.server.server_address[1]
             hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
             host = self.headers.get("Host")
@@ -289,6 +289,8 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
             return host in hosts and (origin is None or origin == f"http://{host}")
 
         def do_GET(self):
+            if not self.check_local_origin():
+                return self.send_json(403, {"error": "Only local same-origin requests are allowed."})
             path = urlparse(self.path).path
             if path == "/":
                 data = WEB.read_bytes()
@@ -298,8 +300,6 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
                 self.end_headers()
                 self.wfile.write(data)
             elif path == "/api/v2/config":
-                if not self.check_discovery_origin():
-                    return self.send_json(403, {"error": "Local origin required"})
                 self.send_json(200, {"csrf": csrf, "fixture": fixture or model_request is not None,
                                      "mock_model": model_request is not None})
             elif path == "/api/config":
@@ -308,8 +308,6 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
                                      "papers": [{"id": k, "title": v["title"]}
                                                 for k, v in PAPERS.items()]})
             elif path == "/api/discovery/library":
-                if not self.check_discovery_origin():
-                    return self.send_json(403, {"error": "Only local same-origin requests are allowed."})
                 self.send_json(200, workspace.library())
             elif path == "/api/runs":
                 self.send_json(200, store.list())
@@ -322,13 +320,11 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
                 self.send_json(404, {"error": "Unknown route."})
 
         def do_POST(self):
+            if not self.check_local_origin():
+                return self.send_json(403, {"error": "Only local same-origin requests are allowed."})
             if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
                 return self.send_json(415, {"error": "Expected JSON."})
-            path = urlparse(self.path).path
-            if path.startswith("/api/discovery/") and not self.check_discovery_origin():
-                return self.send_json(403, {"error": "Only local same-origin requests are allowed."})
-            if path.startswith("/api/v2/") and (not self.check_discovery_origin() or
-                    self.headers.get("X-Research-CSRF") != csrf):
+            if self.headers.get("X-Research-CSRF") != csrf:
                 return self.send_json(403, {"error": "Local origin and session token required"})
             try:
                 length = int(self.headers.get("Content-Length", "0"))

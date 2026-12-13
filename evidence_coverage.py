@@ -59,13 +59,6 @@ def inspect_evidence(question, rows, source, concepts=(), limit=4, *, context=No
                     score += 4 * any(term in t[:500].lower() for term in compounds)
                 if re.search(r'\b(best|strongest|performs)\b', question, re.I) and TABLE.search(t) is None:
                     score += 2 * bool(re.search(r'\b(best|strongest|outperforms|surpasses)\b', lead, re.I))
-                if info.get('rank_v2'):
-                    if 'memory' in query and 'chain' in query and re.search(r'\b(most recent|last generated)\b', lead, re.I):
-                        score += 10
-                    if 'memory' in query and re.search(r'\bmemory mechanism\b', lead, re.I):
-                        score += 5
-                elif 'memory' in query and 'segment' in query and re.search(r'\b(most recent|previous)\b', lead, re.I):
-                    score += 6
             if score:
                 ranks.append((-score,i,t,sorted(overlap)))
         ranks.sort()
