@@ -31,3 +31,16 @@ class ReviewChecksArrayTests(unittest.TestCase):
         normalized = normalize_named_checks({"checks": self.items, "conflicts": []}, CHECKS)
         with self.assertRaisesRegex(ValueError, "Span not in frozen review context"):
             exact_citations(normalized, self.spans)
+
+    def test_unit_rule_requires_revalidated_table_binding(self):
+        from claim_review import apply_table_unit_check
+
+        normalized = normalize_named_checks({"checks": self.items, "conflicts": []}, CHECKS)
+        checked = validate_review(exact_citations(normalized, self.spans), self.context)
+        candidate = {"unit": "not_reported"}
+        self.assertEqual(apply_table_unit_check(candidate, checked, verified_without_printed_unit=False), {})
+        self.assertEqual(apply_table_unit_check(candidate, checked, verified_without_printed_unit=True),
+                         {"unit": "not_applicable_in_bound_cells"})
+        self.assertEqual(checked["checks"]["unit"]["status"], "uncertain")
+        checked["checks"]["unit"]["status"] = "contradicted"
+        self.assertEqual(apply_table_unit_check(candidate, checked, verified_without_printed_unit=True), {})

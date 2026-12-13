@@ -391,7 +391,9 @@ class V2Workflow:
         output = review_bundle(bundle, rows, run["paper_url"],
                                run["paper_id"], api_key, request_fn, max_claims, context=self._context(run, rows),
                                artifact=run["artifact_sha256"] if citation_protocol == "span_v1" else None,
-                               retrieval_version=run["configuration"]["retrieval"])
+                               retrieval_version=run["configuration"]["retrieval"],
+                               verified_unitless_claim_ids={x["claim"]["claim_id"] for x in indexed
+                                   if "table_binding" in x and x["structured"]["unit"] == "not_reported"})
         run["consents"].append({"type": "paid_review", "at": now(), "max_calls": max_claims})
         by_id = {x["claim"]["claim_id"]: x for x in indexed}
         for result in output["results"]:

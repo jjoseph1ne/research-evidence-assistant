@@ -113,7 +113,16 @@ def validate_review(reply, context, *, inapplicable=()):
     return reply
 
 
-def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3, *, context=None, artifact=None, retrieval_version=None):
+def apply_table_unit_check(candidate, reviewed, *, verified_without_printed_unit):
+    """Record local cell validation separately from the model's verdict."""
+    unit = reviewed["checks"]["unit"]
+    if (verified_without_printed_unit and candidate["unit"] == "not_reported"
+            and unit["status"] == "uncertain" and not unit["source_id"] and not unit["quote"]):
+        return {"unit": "not_applicable_in_bound_cells"}
+    return {}
+
+
+def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3, *, context=None, artifact=None, retrieval_version=None, verified_unitless_claim_ids=()):
     rows = list(rows)
     inspection, claims = reconstruct_bundle(bundle, rows, source, paper, context=context, retrieval_version=retrieval_version)
     selection_context = context
@@ -172,7 +181,11 @@ def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3
         except (ValueError, RuntimeError, OSError, KeyError, TypeError, AttributeError) as exc:
             results.append({**record,'review_status':'review_unavailable','error':type(exc).__name__});continue
         record['review']=reviewed
-        states={v['status'] for v in reviewed['checks'].values()}
+        structural = apply_table_unit_check(candidate, reviewed,
+                                           verified_without_printed_unit=candidate['claim_id'] in verified_unitless_claim_ids)
+        if structural:
+            record['structural_checks'] = structural
+        states = {check['status'] for name, check in reviewed['checks'].items() if name not in structural}
         if 'contradicted' in states or record['directional_check']=='reversed_direction_flag':
             status='objection_requires_resolution'
         elif legacy_list or reviewed['conflicts'] or 'uncertain' in states:
