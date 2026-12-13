@@ -1,0 +1,14 @@
+{
+  "D01": {
+    "acceptable": [],
+    "required": []
+  },
+  "D02": {
+    "acceptable": [
+      "quant:1096dd5151a16c58a772cbaa307151134ff3f43c32be38cacda14eb12b56c376"
+    ],
+    "required": [
+      "quant:1096dd5151a16c58a772cbaa307151134ff3f43c32be38cacda14eb12b56c376"
+    ]
+  }
+}

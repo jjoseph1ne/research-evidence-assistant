@@ -6,10 +6,24 @@ from pathlib import Path
 import subprocess
 
 from eval.grade import grade
+from eval.workflow import run_workflow
 from eval.transports import Transport, digest
 
 
-def run(inputs, labels, transport, retrieval_version):
+def run(inputs, labels, transport, retrieval_version, *, snapshots=None):
+    if snapshots is not None:
+        predictions, workflow = run_workflow(inputs, labels, transport, retrieval_version, snapshots)
+    else:
+        predictions = run_chat(inputs, labels, transport)
+        workflow = {}
+    return dict(commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+                model=transport.config["model"], prompt_sha256=digest(transport.prompt_hashes),
+                retrieval_version=retrieval_version, requests=transport.requests,
+                live_requests=transport.live_requests, estimated_cost_upper_usd=transport.reserved_usd,
+                scores=grade(predictions, labels), predictions=predictions, **workflow)
+
+
+def run_chat(inputs, labels, transport):
     identifiers = [case["id"] for case in inputs]
     if len(set(identifiers)) != len(identifiers) or set(identifiers) != set(labels):
         raise ValueError("Input IDs must uniquely match the scoring labels")
@@ -29,18 +43,15 @@ def run(inputs, labels, transport, retrieval_version):
         except RuntimeError as exc:
             prediction = {"status": "not_run_budget" if "budget exhausted" in str(exc) else "review_unavailable"}
         predictions[case["id"]] = prediction
-    return dict(commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-                model=transport.config["model"], prompt_sha256=digest(transport.prompt_hashes),
-                retrieval_version=retrieval_version, requests=transport.requests,
-                live_requests=transport.live_requests, estimated_cost_upper_usd=transport.reserved_usd,
-                scores=grade(predictions, labels), predictions=predictions)
+    return predictions
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("inputs", "labels", "config", "cassette", "output"):
         parser.add_argument(name, type=Path)
-    parser.add_argument("--retrieval-version", default="provided_evidence")
+    parser.add_argument("--retrieval-version", choices=("provided_evidence", "lexical_v1", "hybrid_v1", "hybrid_v2"))
+    parser.add_argument("--snapshots", type=Path, help="Enable the replay-only application workflow")
     parser.add_argument("--approve-paid", action="store_true")
     parser.add_argument("--requests", type=int, default=0)
     parser.add_argument("--usd", type=float, default=0)
@@ -49,11 +60,14 @@ def main():
         parser.error("Paid mode requires positive request and cost ceilings")
     if args.output.exists():
         parser.error("Choose a new report path")
+    if args.snapshots and args.approve_paid:
+        parser.error("Application workflow mode is replay-only")
     config = json.loads(args.config.read_text())
     transport = Transport(config, args.cassette, approve_paid=args.approve_paid,
                           request_cap=args.requests, usd_cap=args.usd)
     report = run(json.loads(args.inputs.read_text()), json.loads(args.labels.read_text()),
-                 transport, args.retrieval_version)
+                 transport, args.retrieval_version or ("hybrid_v2" if args.snapshots else "provided_evidence"),
+                 snapshots=args.snapshots)
     with args.output.open("x") as out:
         json.dump(report, out, indent=2)
         out.write("\n")

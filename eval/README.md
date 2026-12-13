@@ -24,3 +24,15 @@ The offline evaluator optionally adds cosine scores via `--vector-cache FILE --e
 ## Paid transport
 
 Use a compatible HTTPS chat completions endpoint and model ID in the config. Specify current input and output rates per million tokens, an output token ceiling that includes reasoning, and provider-specific thinking settings where appropriate. Keep the key in `RESEARCH_MODEL_API_KEY`. Review the public inputs before adding `--approve-paid --requests N --usd AMOUNT`. Missing cassettes fail in replay mode. Live recording has no automatic retries and reserves the configured estimated cost before sending a request. Pricing and tokenizer differences can affect actual provider charges. Use provider limits for a hard billing ceiling. Keep live cassettes and reports outside the repository.
+
+## Replay the application workflow
+
+```sh
+python3 -m eval.run eval/tasks/development.json eval/tasks/workflow_labels.json \
+  eval/tasks/replay_config.json eval/cassettes/workflow-synthetic.json \
+  /tmp/rea-workflow.json --snapshots eval/tasks/snapshots
+```
+
+This replay-only mode calls `V2Workflow.inspect`, `V2Workflow.extract` with span selection, and `V2Workflow.review` with independent retrieval and Span ID citations. It verifies snapshot hashes and writes temporary application records. The report includes retrieved locators, extraction outcomes, the draft, review statuses and reconstructed quotes. Open-task labels list canonical claim IDs and are used only for scoring. The metric counts candidates supported by review and pending human approval.
+
+The canned synthetic replies match the exact request hashes. D01 abstains before any model request. D02 consumes one extraction reply and one review reply, and its draft stays pending human approval. This reproduces the workflow and grading on public development cases. It provides no new measure of model performance.

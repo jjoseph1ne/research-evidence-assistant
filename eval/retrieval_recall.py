@@ -12,20 +12,26 @@ from retrieval_context import build_context
 from retrieval.vectors import load_scores
 
 
+def load_snapshot(snapshots, paper):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", paper["version"]):
+        raise ValueError("Expected a portable version identifier")
+    path = Path(snapshots) / (paper["version"] + ".html")
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != paper["sha256"]:
+        raise ValueError("Paper snapshot hash mismatch")
+    html = raw.decode()
+    rows = []
+    for parser in (Paragraphs(include_appendix=True), Tables()):
+        parser.feed(html)
+        rows.extend(parser.rows)
+    return path, html, rows
+
+
 def evaluate(dataset, snapshots, version, k, vector_cache=None, embedding_model=None):
     cases = []
     for task in dataset["tasks"]:
         paper = dataset["papers"][task["paper"]]
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", paper["version"]):
-            raise ValueError("Expected a portable version identifier")
-        raw = (Path(snapshots) / (paper["version"] + ".html")).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != paper["sha256"]:
-            raise ValueError("Paper snapshot hash mismatch")
-        html = raw.decode()
-        rows = []
-        for parser in (Paragraphs(include_appendix=True), Tables()):
-            parser.feed(html)
-            rows.extend(parser.rows)
+        _, html, rows = load_snapshot(snapshots, paper)
         anchors = set(task["anchors"])
         if not anchors or not anchors <= dict(rows).keys():
             raise ValueError("Missing or invalid annotated locator: " + task["id"])

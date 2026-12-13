@@ -48,3 +48,36 @@ class PublicEvaluationTests(unittest.TestCase):
                                   semantic_scores={"S3.p1": 0.9, "S4.T1": 0.1})
         self.assertEqual([row["id"] for row in result["evidence"]], ["S3.p1"])
         self.assertIn("semantic", result["evidence"][0]["retrieval_channels"])
+
+    def test_actual_workflow_replays_extraction_and_span_review(self):
+        read = lambda name: json.loads((ROOT / "tasks" / name).read_text())
+        transport = Transport(read("replay_config.json"), ROOT / "cassettes/workflow-synthetic.json")
+        result = run(read("development.json"), read("workflow_labels.json"), transport,
+                     "hybrid_v2", snapshots=ROOT / "tasks/snapshots")
+        self.assertEqual((result["requests"], result["live_requests"]), (2, 0))
+        self.assertEqual(result["estimated_cost_upper_usd"], 0)
+        self.assertEqual(result["scores"]["states"]["empty"], 1)
+        self.assertEqual(result["scores"]["coverage"], 1)
+        self.assertEqual(result["scores"]["precision"], 1)
+        self.assertEqual(result["workflow"]["D01"]["retrieved"], [])
+        task = result["workflow"]["D02"]
+        self.assertIn("S4.p1", task["retrieved"])
+        self.assertEqual(task["review_states"], ["model_supported_pending_human"])
+        candidate = task["draft"]["claims"][0]
+        self.assertEqual(candidate["claim"]["human_approval_status"], "pending")
+        review = candidate["reviews"][0]
+        self.assertEqual(review["citation_protocol"], "span_v1")
+        self.assertTrue(review["evidence_spans"])
+        self.assertEqual(review["review"]["checks"]["metric"]["source_id"], "S4.p1")
+        self.assertEqual(review["review"]["checks"]["metric"]["quote"], candidate["structured"]["quote"])
+
+    def test_workflow_does_not_allow_paid_transport_or_missing_cassette(self):
+        read = lambda name: json.loads((ROOT / "tasks" / name).read_text())
+        args = (read("development.json"), read("workflow_labels.json"))
+        cassette = ROOT / "cassettes/synthetic.json"
+        with self.assertRaisesRegex(ValueError, "replay-only"):
+            run(*args, Transport(read("replay_config.json"), cassette, approve_paid=True),
+                "hybrid_v2", snapshots=ROOT / "tasks/snapshots")
+        with self.assertRaisesRegex(LookupError, "Missing cassette"):
+            run(*args, Transport(read("replay_config.json"), cassette),
+                "hybrid_v2", snapshots=ROOT / "tasks/snapshots")

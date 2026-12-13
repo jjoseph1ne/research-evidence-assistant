@@ -1,0 +1,51 @@
+"""Run the application workflow against local snapshots and a replay transport."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from eval.retrieval_recall import load_snapshot
+from v2_workflow import V2Store, V2Workflow
+
+
+def run_workflow(dataset, labels, transport, version, snapshots):
+    if transport.approve_paid:
+        raise ValueError("Application evaluation is replay-only")
+    tasks = dataset["tasks"]
+    ids = [task["id"] for task in tasks]
+    if len(set(ids)) != len(ids) or set(ids) != set(labels):
+        raise ValueError("Input IDs must uniquely match the scoring labels")
+    if any("label" in label for label in labels.values()):
+        raise ValueError("Application workflow mode scores open tasks")
+    papers, rows = {}, {}
+    for key in {task["paper"] for task in tasks}:
+        spec = dataset["papers"][key]
+        path, _, rows[key] = load_snapshot(snapshots, spec)
+        papers[key] = dict(path=path, title=spec.get("title", key), url=spec["url"],
+                           arxiv_id_versioned=spec["version"], artifact_sha256=spec["sha256"])
+    predictions, traces = {}, {}
+    with TemporaryDirectory(prefix="research-replay-") as directory:
+        flow = V2Workflow(papers, V2Store(Path(directory)), rows_fn=rows.__getitem__)
+        for task in tasks:
+            key = task["id"]
+            rid = flow.start(task["question"], task["paper"], retrieval=version)["id"]
+            inspection = flow.inspect(rid, task.get("concepts", []))
+            extraction = None
+            reviews = []
+            prediction = {"status": "empty"}
+            if inspection["evidence"]:
+                extraction = flow.extract(rid, consent=True, request_fn=transport,
+                                          api_key="offline-replay", span_protocol=True)
+                if extraction.get("candidate_count"):
+                    reviews = flow.review(rid, consent=True, request_fn=transport,
+                                          api_key="offline-replay", citation_protocol="span_v1")["results"]
+                    prediction = {"findings": [r["claim_id"] for r in reviews
+                                               if r["review_status"] == "model_supported_pending_human"]}
+                    if reviews and all(r["review_status"] == "review_unavailable" for r in reviews):
+                        prediction = {"status": "review_unavailable"}
+                elif extraction.get("status") == "extraction_unavailable":
+                    prediction = {"status": "review_unavailable"}
+            predictions[key] = prediction
+            traces[key] = dict(retrieved=[e["id"] for e in inspection["evidence"]],
+                               unmatched_buckets=inspection["unmatched_buckets"],
+                               extraction=extraction, draft=flow.export(rid),
+                               review_states=[r["review_status"] for r in reviews])
+    return predictions, {"workflow": traces, "finding_policy": "model_supported_pending_human"}
