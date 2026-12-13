@@ -1,0 +1,34 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from v2_workflow import V2Store, V2Workflow
+
+
+class SavedInspectionTests(unittest.TestCase):
+    def test_older_ranking_snapshot_requires_a_new_run(self):
+        # Synthetic run generated with the retriever from commit 0b7c3dd.
+        fixture = Path(__file__).with_name("test_fixtures") / "legacy_inspection.json"
+        old = json.loads(fixture.read_text())
+        rows = [
+            ("p1", "Temporal measurements summarize the protocol."),
+            ("p2", "Time controls the trial."),
+        ]
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            paper = root / "paper.html"
+            paper.write_text("<html><body>Synthetic compatibility fixture</body></html>")
+            store = V2Store(root / "runs")
+            flow = V2Workflow(
+                {"example": {"path": paper, "title": old["paper_title"], "url": old["paper_url"]}},
+                store, rows_fn=lambda _: rows,
+            )
+            store.save(old, create=True)
+            with self.assertRaisesRegex(ValueError, "start a new run"):
+                flow.get(old["id"])
+            self.assertEqual(store.get(old["id"]), old)
+
+            new = flow.start(old["question"], old["paper_id"])
+            flow.inspect(new["id"], limit=1)
+            self.assertEqual(flow.get(new["id"])["inspections"][0]["evidence"], [])

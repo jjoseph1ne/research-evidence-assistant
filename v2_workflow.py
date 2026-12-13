@@ -124,7 +124,10 @@ class V2Workflow:
             ids_by_locator = {e["locator"]["paragraph"]: eid for eid, e in run["evidence"].items()}
             expected["canonical_evidence_ids"] = [ids_by_locator.get(e["id"]) for e in expected["evidence"]]
             if expected != snapshot or None in expected["canonical_evidence_ids"]:
-                raise ValueError("Inspection snapshot differs from the selected artifact")
+                raise ValueError(
+                    "Inspection snapshot differs from the selected artifact under current retrieval rules. "
+                    "Keep the saved record and start a new run to retrieve evidence again."
+                )
         for candidate in run["candidates"]:
             claim, structured = candidate["claim"], candidate["structured"]
             validate_claim(claim)

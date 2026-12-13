@@ -1,0 +1,93 @@
+{
+  "schema_version": "v2.0",
+  "id": "0a82cba8ff23499886bf7aa32847c686",
+  "created_at": "2026-12-13T15:41:20.406746+00:00",
+  "question": "What does retiming measure?",
+  "authorized_scope": "What does retiming measure?",
+  "paper_id": "example",
+  "document_version": "snapshot-sha256:76c9a29370e55e88158664d829817d715d67917394cd79325e071e1910f70bdf",
+  "artifact_sha256": "76c9a29370e55e88158664d829817d715d67917394cd79325e071e1910f70bdf",
+  "paper_url": "https://example.org/paper",
+  "paper_title": "Synthetic example",
+  "consents": [],
+  "configuration": {
+    "mode": "local_v2",
+    "max_model_requests": 0,
+    "retrieval": "html_context_v2"
+  },
+  "inspections": [
+    {
+      "question": "What does retiming measure?",
+      "concepts": [],
+      "source": "https://example.org/paper",
+      "available_records": 2,
+      "available_tables": 0,
+      "buckets": {
+        "general_text": [
+          "p1"
+        ],
+        "section_3_hint": [],
+        "section_4_or_appendix_hint": [],
+        "tables": []
+      },
+      "evidence": [
+        {
+          "id": "p1",
+          "url": "https://example.org/paper#p1",
+          "kind": "paragraph",
+          "text": "Temporal measurements summarize the protocol.",
+          "truncated": false,
+          "artifact_text_sha256": "8e792f729a8881f551c4d805cf3d350db05bbcb5f9b437429b3a08c327a1af68",
+          "matched_terms": []
+        }
+      ],
+      "unmatched_buckets": [
+        "section_3_hint",
+        "section_4_or_appendix_hint",
+        "tables"
+      ],
+      "coverage_status": "bounded_inspection_not_exhaustive",
+      "human_review": "pending",
+      "limit": 1,
+      "paper": "example",
+      "canonical_evidence_ids": [
+        "ev:f57b0b6bae37f364e2830081"
+      ]
+    }
+  ],
+  "evidence": {
+    "ev:f57b0b6bae37f364e2830081": {
+      "record_type": "evidence",
+      "schema_version": "1.0",
+      "paper_id": "example",
+      "document_version": "snapshot-sha256:76c9a29370e55e88158664d829817d715d67917394cd79325e071e1910f70bdf",
+      "source_url": "https://example.org/paper#p1",
+      "artifact_sha256": "76c9a29370e55e88158664d829817d715d67917394cd79325e071e1910f70bdf",
+      "modality": "text",
+      "original": {
+        "text": "Temporal measurements summarize the protocol."
+      },
+      "locator": {
+        "paragraph": "p1"
+      },
+      "context": "Full extracted HTML record; inspection contains the bounded excerpt and truncation flag",
+      "caption": "",
+      "extraction": {
+        "method": "lesson_01 HTML parser + bounded evidence_coverage",
+        "version": "1"
+      },
+      "original_sha256": "2249af6969e38a2c68aad2d5a8ca70f0c8510663451b9065542bfe66bdfb8ec9",
+      "evidence_id": "ev:f57b0b6bae37f364e2830081"
+    }
+  },
+  "candidates": [],
+  "events": [
+    {
+      "type": "inspection",
+      "at": "2026-12-13T15:41:20.407838+00:00",
+      "evidence_ids": [
+        "ev:f57b0b6bae37f364e2830081"
+      ]
+    }
+  ]
+}
