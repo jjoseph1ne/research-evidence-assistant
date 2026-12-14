@@ -51,11 +51,21 @@ def objection_view(run, candidate):
             raise ValueError("Objection resolution history was rewritten")
         events[event["objection_id"]] = event
     result = {}
+    reserved_ids = {item["id"] for item in candidate["objections"] if "id" in item}
     for index, raw in enumerate(candidate["objections"]):
         item = deepcopy(raw) if "id" in raw else objection({**raw, **({"legacy_index": index} if candidate["objections"].index(raw) != index else {})}, run["created_at"])
         validate_objection(item)
         if item["status"] != "open":
             raise ValueError("Stored objection resolutions must be append-only events")
+        if item["id"] in result:
+            original = item
+            occurrence = index
+            while item["id"] in result or item["id"] in reserved_ids:
+                item = objection({**original.get("details", {}), "type": original["kind"],
+                                  "at": original["created_at"], "duplicate_index": occurrence},
+                                 original["created_at"])
+                occurrence += 1
+            validate_objection(item)
         event = events.get(item["id"])
         if event:
             if (event["resolution"] not in {"confirmed", "dismissed"} or
@@ -438,6 +448,7 @@ class V2Workflow:
                     result["review_status"] in {"uncertain_requires_review", "objection_requires_resolution"}):
                 candidate["objections"].append(objection({
                     "at": now(), "review_status": result["review_status"],
+                    "review_index": len(candidate["reviews"]) - 1,
                     "review": result.get("review"), "directional_check": result.get("directional_check"),
                 }, now()))
         run["events"].append({"type": "review", "at": now(), "claim_ids": list(by_id)})

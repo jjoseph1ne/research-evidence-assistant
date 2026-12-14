@@ -4,7 +4,7 @@ No automatic approval. One bounded call per claim, no retry on malformed output.
 Evidence selection is independent of the extractor's chosen citation, but bounded.
 """
 import hashlib
-from evidence_spans import spans_for, exact_citations, normalize_named_checks
+from evidence_spans import spans_for, exact_citations, normalize_named_checks, normalize_deepseek_checks
 import json
 import re
 from decimal import Decimal
@@ -100,12 +100,13 @@ def validate_review(reply, context, *, inapplicable=()):
     if not isinstance(checks,dict) or set(checks) != set(CHECKS) or not isinstance(conflicts,list) or len(conflicts)>4:
         raise ValueError('Incomplete review')
     sources = {x['id']:x['text'] for x in context}
+    full_declarations = {x['id']: x['text'] for x in context if x.get('full_unit_declaration')}
     def evidence(item, status_required, path):
         fields = {'source_id','quote','reason'} | ({'status'} if status_required else set())
         if not isinstance(item,dict) or set(item) != fields or not all(isinstance(v,str) for v in item.values()):
             raise ValueError(f'{path}: invalid review evidence fields')
         validate_reason(item['reason'], path + '.reason')
-        if len(item['quote']) > 800:
+        if len(item['quote']) > 800 and full_declarations.get(item['source_id']) != item['quote']:
             raise ValueError(path + '.quote: maximum 800 characters')
         if status_required and item['status'] not in STATUSES:
             raise ValueError(f'{path}.status: unknown status')
@@ -187,9 +188,17 @@ def matches_review_schema(value, schema):
     return review_schema_error(value, schema) is None
 
 
+def unit_declaration_sentence(declaration, notes):
+    for note in notes:
+        for sentence in re.split(r"(?<=[.!?])\s+", note):
+            if declaration in sentence and len(sentence) > 700:
+                return sentence
+    return declaration
+
+
 def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3, *, context=None, artifact=None, retrieval_version=None, verified_unitless_claim_ids=(), table_annotations=None, review_output="json_object"):
-    if review_output not in {"json_object", "json_schema"} or (review_output == "json_schema" and not artifact):
-        raise ValueError("Strict review requires Span ID evidence")
+    if review_output not in {"json_object", "json_schema", "deepseek_json_object"} or (review_output != "json_object" and not artifact):
+        raise ValueError("Schema and DeepSeek review modes require Span ID evidence")
     rows = list(rows)
     table_annotations = table_annotations or {}
     units = {(entry["source_id"], entry["unit"]["unit"]) for entry in table_annotations.values() if entry["unit"]}
@@ -213,11 +222,17 @@ def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3
                 record["unit_provenance"] = annotation["unit"]
             notes = annotation["notes"]
             if annotation["unit"] and annotation["unit"]["origin"] == "table_annotation":
-                notes = [annotation["unit"]["text"], *notes]
+                declaration = unit_declaration_sentence(annotation["unit"]["text"], notes)
+                notes = [declaration, *notes]
+            else:
+                declaration = None
             for i, note in enumerate(notes, 1):
                 locator = annotation["source_id"] + f":annotation:{i}"
-                context.append(dict(id=locator, text=note[:700], truncated=len(note) > 700,
-                                    sha256=hashlib.sha256(note.encode()).hexdigest()))
+                entry = dict(id=locator, text=note, truncated=False,
+                             sha256=hashlib.sha256(note.encode()).hexdigest())
+                if i == 1 and declaration and len(declaration) > 700:
+                    entry["full_unit_declaration"] = True
+                context.append(entry)
         cell_sources = {}
         if annotation:
             for check, cell in annotation["cells"].items():
@@ -294,6 +309,12 @@ def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3
             else:
                 if annotation and annotation.get("comparison"):
                     messages[0]["content"] += " Check the grouped column and fixed conditions. Do not infer a causal effect from rows with other varying conditions."
+                if review_output == "deepseek_json_object":
+                    messages[0]["content"] += (
+                        " Represent conflicting evidence in the corresponding named check with "
+                        "status contradicted and its Span ID. Keep all six checks. In the JSON object, "
+                        "include a conflicts array even if it is empty."
+                    )
                 raw = request_fn(messages, api_key)
             record['raw_review'] = raw
             if strict:
@@ -305,7 +326,12 @@ def review_bundle(bundle, rows, source, paper, api_key, request_fn, max_claims=3
                 if schema_error:
                     raise ValueError(schema_error)
             legacy_list = spans is not None and isinstance(parsed, list)
-            if legacy_list:
+            if review_output == "deepseek_json_object":
+                normalized = normalize_deepseek_checks(parsed, CHECKS, spans)
+                if normalized != parsed:
+                    record["format_note"] = "deepseek_json_object_normalized"
+                parsed = normalized
+            elif legacy_list:
                 parsed = normalize_named_checks(parsed, CHECKS)
                 record['format_note'] = 'legacy_array_conflicts_unreported'
             elif spans is not None and isinstance(parsed, dict) and isinstance(parsed.get("checks"), list):

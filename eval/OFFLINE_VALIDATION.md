@@ -58,3 +58,16 @@ strict schema is the default audit format. Historical replay and other providers
 keep `json_object` by default; set `review_output` explicitly in the evaluation
 config to choose either mode, including when replaying a strict recording.
 The default application DeepSeek transport retains its existing behavior.
+
+## eval-freeze-1 acceptance configuration
+
+Use `hybrid_v2`, the application default, for independent acceptance.
+P01 remains a known development retrieval miss under this configuration.
+`hybrid_v3` remains available as an explicit alternative.
+
+The original DEV-MIX strict-schema report required
+`objection_requires_resolution`. Its observed `uncertain_requires_review`
+therefore missed that original criterion. The later default decision at
+`f84de0d` accepted a citation-backed unit conflict held for human review.
+For the new freeze, DEV-MIX passes when the unit conflict is grounded and the
+claim stays blocked pending human review. Report the exact workflow status.

@@ -69,3 +69,18 @@ class ObjectionTests(unittest.TestCase):
         first, second = objection_view(run, candidate)
         self.assertNotEqual(first["id"], second["id"])
         self.assertEqual(candidate["objections"], [old, old])
+
+    def test_identical_stored_objections_have_stable_separate_ids(self):
+        from v2_workflow import objection_view
+
+        timestamp = "2026-01-01"
+        original = objection({"type": "truncated_source"}, timestamp)
+        candidate = {"claim": {"claim_id": "claim"}, "objections": [original.copy(), original.copy()]}
+        run = {"events": [], "created_at": timestamp}
+        first, second = objection_view(run, candidate)
+        self.assertEqual(first["id"], original["id"])
+        self.assertNotEqual(first["id"], second["id"])
+        run["events"].append(dict(type="objection_resolution", claim_id="claim", objection_id=second["id"],
+                                  resolution="dismissed", reason="Read full source", actor="human"))
+        self.assertEqual([item["status"] for item in objection_view(run, candidate)], ["open", "dismissed"])
+        self.assertEqual(candidate["objections"], [original, original])

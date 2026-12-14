@@ -76,3 +76,14 @@ The optional `hybrid_v3` ranker preserves the strongest positive body-text BM25
 match in each paragraph bucket. The default `hybrid_v2` and saved snapshots retain
 their existing ranking. The [new paper snapshot commitments](eval/independent-snapshots.sha256)
 are reserved for future independent evaluation.
+
+### Review formats
+
+The local app uses DeepSeek JSON object mode. Its Span ID reviewer accepts
+unambiguous check-name aliases and source locators that identify exactly one
+supplied span, then runs the same citation and semantic-output validation.
+The DeepSeek Chat Completions API documents JSON object mode for
+`response_format`.
+New Virginia Qwen Max recordings use strict JSON Schema for review. Existing
+replays use their recorded review format. Other evaluation transports default
+to JSON object mode.

@@ -7,7 +7,8 @@ def spans_for(context, artifact):
     spans = {}
     for source in context:
         text = source['text']
-        for part in re.finditer(r'[^\n]{1,700}(?=\s|$)|[^\n]{1,700}', text):
+        pattern = r'[\s\S]+' if source.get("full_unit_declaration") else r'[^\n]{1,700}(?=\s|$)|[^\n]{1,700}'
+        for part in re.finditer(pattern, text):
             identity = {'artifact': artifact, 'source_id': source['id'],
                         'source_sha256': source['sha256'], 'start': part.start(),
                         'end': part.end(), 'text': part[0]}
@@ -60,6 +61,40 @@ def normalize_named_checks(reply, expected):
     if checks.keys() != set(expected):
         raise ValueError('Incomplete named checks')
     return {'checks': checks, 'conflicts': conflicts}
+
+
+def normalize_deepseek_checks(reply, expected, spans):
+    """Accept unambiguous JSON-object mode variants before citation validation."""
+    def rename(item):
+        aliases = set(item) & {"check", "check_id", "name"} if isinstance(item, dict) else set()
+        if len(aliases) != 1:
+            raise ValueError("Expected exactly one check name field")
+        alias = aliases.pop()
+        return {**{k: v for k, v in item.items() if k != alias}, "check": item[alias]}
+
+    if isinstance(reply, list):
+        reply = {"checks": [rename(item) for item in reply], "conflicts": []}
+    elif isinstance(reply, dict) and isinstance(reply.get("checks"), list):
+        reply = {**reply, "checks": [rename(item) for item in reply["checks"]]}
+    reply = normalize_named_checks(reply, expected)
+    if (not isinstance(reply, dict) or set(reply) != {"checks", "conflicts"}
+            or not isinstance(reply["checks"], dict) or set(reply["checks"]) != set(expected)
+            or not isinstance(reply["conflicts"], list)):
+        raise ValueError("Expected six named checks and a conflicts list")
+
+    def resolve_locator(item):
+        if not isinstance(item, dict) or not isinstance(item.get("span_id"), str):
+            raise ValueError("Invalid span reference")
+        locator = item["span_id"]
+        if not locator or locator in spans:
+            return item
+        matches = [span_id for span_id, span in spans.items() if span["source_id"] == locator]
+        if len(matches) != 1:
+            raise ValueError("Source locator does not identify exactly one frozen span")
+        return {**item, "span_id": matches[0]}
+
+    return {"checks": {key: resolve_locator(item) for key, item in reply["checks"].items()},
+            "conflicts": [resolve_locator(item) for item in reply["conflicts"]]}
 
 
 def normalize_single_verdict(reply, claim):

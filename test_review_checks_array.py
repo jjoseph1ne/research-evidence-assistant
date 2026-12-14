@@ -82,3 +82,37 @@ class ReviewChecksArrayTests(unittest.TestCase):
         with self.assertRaises(ValueError) as exc:
             validate_review(exact_citations(body, self.spans), self.context)
         self.assertEqual(str(exc.exception), expected)
+
+    def test_deepseek_normalizes_only_unambiguous_aliases(self):
+        from evidence_spans import normalize_deepseek_checks
+
+        items = [dict({key: value for key, value in item.items() if key != "check"},
+                      **{("check", "check_id", "name")[i % 3]: item["check"]})
+                 for i, item in enumerate(self.items)]
+        items[0].update(status="contradicted", span_id="S4.T1")
+        normalized = normalize_deepseek_checks({"checks": items, "conflicts": []}, CHECKS, self.spans)
+        result = validate_review(exact_citations(normalized, self.spans), self.context)
+        self.assertEqual(result["checks"][CHECKS[0]]["status"], "contradicted")
+        self.assertEqual(result["checks"][CHECKS[0]]["quote"], self.context[0]["text"])
+        for invalid in (items[:-1], items[:-1] + items[:1], [dict(items[0], name=CHECKS[0]), *items[1:]]):
+            with self.assertRaises(ValueError):
+                normalize_deepseek_checks(invalid, CHECKS, self.spans)
+        for spans in ({}, {**self.spans, "span:second": next(iter(self.spans.values()))}):
+            with self.assertRaisesRegex(ValueError, "exactly one frozen span"):
+                normalize_deepseek_checks(items, CHECKS, spans)
+
+    def test_long_unit_declaration_is_exact_and_citable(self):
+        from claim_review import unit_declaration_sentence
+
+        sentence = "For rows sharing " + "the fixed calibration and instrument settings, " * 19 + "all values are in ms."
+        note = "This table reports the results. " + sentence
+        self.assertEqual(unit_declaration_sentence("all values are in ms", [note]), sentence)
+        source = {"id": "unit-note", "text": sentence, "sha256": "a" * 64, "full_unit_declaration": True}
+        spans = spans_for([source], "b" * 64)
+        self.assertEqual(len(spans), 1)
+        reply = {"checks": {name: dict(status="supported", span_id=next(iter(spans)), reason="See note.")
+                            for name in CHECKS}, "conflicts": []}
+        resolved = exact_citations(reply, spans)
+        validate_review(resolved, [source])
+        with self.assertRaisesRegex(ValueError, "maximum 800 characters"):
+            validate_review(resolved, [{k: v for k, v in source.items() if k != "full_unit_declaration"}])

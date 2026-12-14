@@ -264,7 +264,8 @@ def make_handler(store, fixture, discovery_workspace=None, *, v2=None, model_req
             request, key = model(body)
             if action == "extract":
                 return flow.extract(rid, consent=True, request_fn=request, api_key=key, span_protocol=True)
-            return flow.review(rid, consent=True, request_fn=request, api_key=key)
+            return flow.review(rid, consent=True, request_fn=request, api_key=key,
+                               review_output="deepseek_json_object" if request is deepseek_request else "json_object")
         if action == "decision":
             return flow.decide(rid, body.get("claim_id"), body.get("decision"), body.get("reason"))
         if action == "resolve_objection":
