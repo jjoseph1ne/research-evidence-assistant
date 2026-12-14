@@ -171,3 +171,54 @@ class TableExtractionTests(unittest.TestCase):
             self.assertEqual(reviewed["review"]["checks"]["baseline_mapping"]["status"], "uncertain")
             self.assertEqual(reviewed["model_review"]["checks"]["baseline_mapping"]["status"], "supported")
             self.assertEqual(reviewed["review_status"], "uncertain_requires_review")
+
+    def test_retrieved_merged_table_is_reported_as_unselectable(self):
+        from structured_claims import extract_results
+
+        html = self.html.replace("<th>Set A</th><th>Set B</th>", '<th colspan="2">Sets</th>')
+        parser = Tables()
+        parser.feed(html)
+        item = dict(self.inspection["evidence"][0], text=parser.rows[0][1])
+        diagnostics = {}
+
+        def reply(messages, _):
+            self.assertNotIn('"extraction_tables"', messages[1]["content"])
+            return {"content": '{"results":[],"missing_evidence":["No selectable table"],"empty_reason":"evidence_missing"}'}
+
+        result = extract_results(dict(self.inspection, evidence=[item]), "offline", reply,
+                                 span_protocol=True, table_html=html, diagnostics=diagnostics)
+        self.assertEqual(result["results"], [])
+        self.assertEqual(diagnostics, {"retrieved": ["S4.T1"], "selectable": [], "unselectable": ["S4.T1"]})
+
+    def test_grouped_header_and_cross_configuration_preserve_coordinates(self):
+        from table_extraction import comparison_context
+
+        html = """<table id="S4.T1"><caption>Table 1: Results</caption>
+        <tr><th rowspan="2">System</th><th rowspan="2">Workload</th><th rowspan="2">Batch</th>
+        <th colspan="2">Measurements</th></tr>
+        <tr><th>Latency (ms)</th><th>Rate (fps)</th></tr>
+        <tr><td>Standard</td><td>Images</td><td>2</td><td id="base">20</td><td>30</td></tr>
+        <tr><td>Tuned</td><td>Images</td><td>4</td><td>14</td><td>40</td></tr>
+        <tr><td>Tuned alternate</td><td>Video</td><td>4</td><td>12</td><td>50</td></tr></table>"""
+        parser = Tables()
+        parser.feed(html)
+        _, text = parser.rows[0]
+        inspection = dict(self.inspection, evidence=[dict(self.inspection["evidence"][0], text=text, artifact_text_sha256=hashlib.sha256(text.encode()).hexdigest())])
+        tables = table_index(html, inspection)
+        key = next(iter(tables))
+        selection = dict(table_id=key, comparison_mode="cross_configuration",
+                         group_column_id="c0", fixed_column_ids=["c1"], value_column_id="c3",
+                         baseline_row_id="r2", result_row_id="r3",
+                         baseline_cell_id="r2:c3", result_cell_id="r3:c3")
+        verified = resolve_extraction([selection], inspection, tables=tables)
+        fields = verified["results"][0]
+        self.assertEqual((fields["baseline_value"], fields["result_value"], fields["unit"]), ("20", "14", "ms"))
+        self.assertEqual(tables[key]["rows"]["r2"]["c3"]["html_id"], "base")
+        context = comparison_context(selection, tables[key])
+        self.assertEqual([cell["text"] for cell in context["metric_header_path"]], ["Measurements", "Latency (ms)"])
+        self.assertEqual(context["fixed_conditions"][0]["baseline"]["text"], "Images")
+        self.assertEqual(context["other_varying_columns"][0]["column"], "Batch")
+        for wrong in (dict(result_cell_id="r3:c4"),
+                      dict(result_row_id="r4", result_cell_id="r4:c3"),
+                      dict(fixed_column_ids=["c1", "c2"])):
+            self.assertFalse(resolve_extraction([selection | wrong], inspection, tables=tables)["results"])

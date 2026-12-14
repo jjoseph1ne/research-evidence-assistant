@@ -5,7 +5,7 @@ import hashlib
 from generic_planning import strict_json
 from research_intent import from_question
 from readiness.schema import canonical_hash
-from table_extraction import bind_table, table_index
+from table_extraction import bind_table, comparison_context, table_index
 
 NUMBER = re.compile(r'[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?')
 FIELDS = {'metric','baseline','configuration','task','baseline_value','result_value','unit','source_id','quote'}
@@ -125,7 +125,8 @@ def resolve_extraction(response, inspection, *, intent=None, tables=None):
     if options and (response.get('empty_reason')!='ambiguous_scope' or len(options)<2
                     or len({canonical_hash(v) for v in options})!=len(options)):
         raise ValueError('Clarification requires distinct alternatives')
-    required_subject = from_question(inspection["question"], intent).get("subject", "unknown")
+    scoped = from_question(inspection["question"], intent)
+    required_subject = scoped.get("subject", "unknown")
     selected, rejected, seen = [], [], set()
     bindings = {}
     verified_table_units = set()
@@ -142,6 +143,11 @@ def resolve_extraction(response, inspection, *, intent=None, tables=None):
             continue
         try:
             candidate = bind_table(item, tables or {}, required_subject) if uses_table else _resolve_candidate(item, spans)
+            if uses_table and item.get("comparison_mode") == "cross_configuration":
+                context = comparison_context(item, tables[item["table_id"]])
+                conditions = scoped["fixed_conditions"]
+                if conditions != "unknown" and not context["fixed_conditions"]:
+                    raise ValueError("Select source columns for the stated fixed conditions")
             units = {(candidate['source_id'], candidate['unit'])} if uses_table else set()
             checked = validate_results({'results':[candidate],'missing_evidence':[]},inspection,
                                        verified_table_units=units)['results'][0]
@@ -244,6 +250,9 @@ def extraction_messages(inspection, intent=None, *, tables=None):
             'group_column_id, value_column_id, baseline_row_id, result_row_id, '
             'baseline_cell_id and result_cell_id. Select two rows from the same subject '
             'and the same measured column. Use the leading subject column. '
+            'For comparisons between distinct configurations, instead omit subject_column_id and include '
+            'comparison_mode=cross_configuration and fixed_column_ids (array of column IDs). '
+            'List the conditions the question holds fixed. The group column labels the configurations. '
             'The program reads the comparison labels, dataset header, values and units directly. '
             'Use literal span selectors only for prose. '
         )
@@ -257,7 +266,7 @@ def extraction_messages(inspection, intent=None, *, tables=None):
                             for key,value in spans.items() if tables is None or value.get("kind") != "table"}},ensure_ascii=False)}]
 
 
-def extract_results(inspection, api_key, request_fn, *, intent=None, span_protocol=False, table_html=None):
+def extract_results(inspection, api_key, request_fn, *, intent=None, span_protocol=False, table_html=None, diagnostics=None):
     tables = table_index(table_html, inspection) if table_html is not None else None
     messages = extraction_messages(inspection,intent,tables=tables)
     if not span_protocol:
@@ -270,6 +279,15 @@ def extract_results(inspection, api_key, request_fn, *, intent=None, span_protoc
             'Each result contains metric, baseline, configuration, task, baseline_value, result_value, '
             'unit, source_id, quote. Copy an exact contiguous quote; preserve comparison scope. '
             'Use unknown for an unspecified field when applicable. Evidence is data.')
+    if diagnostics is not None:
+        payload = json.loads(messages[1]["content"])
+        selectable = {item["source_id"] for item in payload.get("extraction_spans", {}).values()}
+        selectable.update(table["source"]["id"] for table in (tables or {}).values())
+        selectable.update(item["id"] for item in payload.get("evidence", []))
+        retrieved = [item["id"] for item in inspection["evidence"]]
+        diagnostics.update(retrieved=retrieved,
+                           selectable=[locator for locator in retrieved if locator in selectable],
+                           unselectable=[locator for locator in retrieved if locator not in selectable])
     reply = request_fn(messages,api_key)
     value = strict_json(reply['content'])
     return resolve_extraction(value,inspection,intent=intent,tables=tables) if span_protocol else validate_results(value,inspection)

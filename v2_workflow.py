@@ -11,7 +11,7 @@ import tempfile
 from uuid import uuid4
 
 from claim_review import review_bundle
-from table_extraction import bind_table, explicit_unit, has_external_unit_context, table_index
+from table_extraction import bind_table, comparison_context, explicit_unit, has_external_unit_context, table_index
 from retrieval_context import build_context
 from evidence_coverage import inspect_evidence
 from lesson_01 import load_evidence
@@ -318,6 +318,7 @@ class V2Workflow:
         run = self._get(run_id)
         inspection, ids = self._latest_bundle(run)
         replies = []
+        diagnostics = {}
         def capture(messages, key):
             reply = request_fn(messages, key)
             if isinstance(reply, dict) and isinstance(reply.get("content"), str):
@@ -329,12 +330,17 @@ class V2Workflow:
             if span_protocol and any(e.get("kind") == "table" for e in inspection["evidence"]):
                 table_html = Path(self.papers[run["paper_id"]]["path"]).read_text(encoding="utf-8")
             claims = extract_results(inspection, api_key, capture, intent=intent,
-                                     span_protocol=span_protocol, table_html=table_html)
+                                     span_protocol=span_protocol, table_html=table_html, diagnostics=diagnostics)
         except (ValueError, RuntimeError, OSError, TypeError, KeyError) as exc:
             run["events"].append({"type": "extraction_unavailable", "at": now(),
-                                  "error": type(exc).__name__, "empty_reason": "extraction_failure", "raw_replies": replies})
+                                  "error": type(exc).__name__, "empty_reason": "extraction_failure", "raw_replies": replies,
+                                  "diagnostics": diagnostics})
             self.store.save(run)
-            return {"status": "extraction_unavailable", "empty_reason": "extraction_failure"}
+            return {"status": "extraction_unavailable", "empty_reason": "extraction_failure",
+                    "diagnostics": diagnostics}
+        diagnostics["candidate_validation"] = {
+            "accepted": len(claims["results"]), "rejected": len(claims.get("rejected_candidates", [])),
+        }
         run["consents"].append({"type": "paid_extraction", "at": now(), "max_calls": 1,
                                 "question_sha256": hashlib.sha256(run["question"].encode()).hexdigest()})
         for item in claims["results"]:
@@ -348,11 +354,11 @@ class V2Workflow:
                               "claim_ids": [x["claim_id"] for x in claims["results"]],
                               "missing_evidence": claims["missing_evidence"], "empty_reason": claims.get("empty_reason", "none"),
                               "rejected_candidates": claims.get("rejected_candidates", []),
-                              "format_note": claims.get("format_note"),
+                              "format_note": claims.get("format_note"), "diagnostics": diagnostics,
                               "clarification_options": claims.get("clarification_options", []),
                               "research_intent": from_question(inspection["question"], intent), "raw_replies": replies})
         self.store.save(run)
-        return deepcopy({"claims": claims, "candidate_count": len(run["candidates"])})
+        return deepcopy({"claims": claims, "candidate_count": len(run["candidates"]), "diagnostics": diagnostics})
 
     def _add_candidate(self, run, inspection, ids, item):
         source = next((x for x in inspection["evidence"] if x["id"] == item["source_id"]), None)
@@ -407,7 +413,7 @@ class V2Workflow:
                 cid = candidate["claim"]["claim_id"]
                 table = tables[binding["table_id"]]
                 annotations[cid] = dict(source_id=table["source"]["id"], notes=table["notes"],
-                                        unit=explicit_unit(binding, tables), cells={
+                                        unit=explicit_unit(binding, tables), comparison=comparison_context(binding, table), cells={
                     check: table["rows"][binding[role + "_row_id"]][binding["value_column_id"]]
                     for check, role in (("baseline_mapping", "baseline"), ("result_mapping", "result"))
                 })

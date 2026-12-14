@@ -67,3 +67,18 @@ class ReviewChecksArrayTests(unittest.TestCase):
         self.assertFalse(matches_review_schema({"checks": self.items, "conflicts": []}, schema))
         normalized["checks"]["metric"]["span_id"] = "S4.T1:cell:r1:c2"
         self.assertFalse(matches_review_schema(normalized, schema))
+
+    def test_reason_length_boundary_has_the_same_field_path(self):
+        from claim_review import REVIEW_REASON_MAX, review_schema, review_schema_error
+
+        schema = review_schema(self.spans, ())
+        body = normalize_named_checks({"checks": self.items, "conflicts": []}, CHECKS)
+        body["checks"]["metric"]["reason"] = "a" * REVIEW_REASON_MAX
+        self.assertIsNone(review_schema_error(body, schema))
+        validate_review(exact_citations(body, self.spans), self.context)
+        body["checks"]["metric"]["reason"] += "a"
+        expected = f"checks.metric.reason: maximum {REVIEW_REASON_MAX} characters (got {REVIEW_REASON_MAX + 1})"
+        self.assertEqual(review_schema_error(body, schema), expected)
+        with self.assertRaises(ValueError) as exc:
+            validate_review(exact_citations(body, self.spans), self.context)
+        self.assertEqual(str(exc.exception), expected)

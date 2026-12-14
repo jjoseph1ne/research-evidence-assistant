@@ -106,17 +106,19 @@ class Tables(HTMLParser):
             if parent is not None:
                 parent["layout"] = True
             node.update(id=attrs.get("id"), ancestors=[x["key"] for x in self.stack],
-                        rows=[], grid=[], layout=False, cells=None, cell_parts=None,
+                        rows=[], grid=[], geometry=[], layout=False, cells=None, cell_parts=None,
                         merged=False,
                         equation="ltx_eqn_table" in attrs.get("class", "").split())
         elif tag == "tr":
             table = self._active("table")
             if table is not None:
                 table["cells"] = []
+                table["cell_geometry"] = []
         elif tag in {"td", "th"}:
             table = self._active("table")
             if table is not None and table["cells"] is not None:
                 table["cell_parts"] = []
+                table["cell_geometry"].append((attrs.get("rowspan", "1"), attrs.get("colspan", "1"), tag, attrs.get("id")))
                 table["merged"] |= any(attrs.get(key, "1") != "1" for key in ("rowspan", "colspan"))
         self.stack.append(node)
 
@@ -156,6 +158,7 @@ class Tables(HTMLParser):
             table["cell_parts"] = None
         elif tag == "tr" and table is not None and table["cells"] is not None:
             table["grid"].append(table["cells"])
+            table["geometry"].append(table["cell_geometry"])
             table["rows"].append(" | ".join(table["cells"]))
             table["cells"] = None
         elif tag == "table":
