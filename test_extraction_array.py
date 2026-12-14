@@ -45,3 +45,26 @@ class ExtractionArrayTests(unittest.TestCase):
     def test_empty_array_cannot_invent_abstention_reason(self):
         with self.assertRaisesRegex(ValueError, "Invalid extraction envelope"):
             resolve_extraction([], self.inspection)
+
+    def test_source_bound_ratios_and_upper_lower_bounds(self):
+        from claim_review import directional_check
+
+        text = ("Engine A's throughput is 2.5 times that of Engine B. "
+                "Engine A's latency was below 20 ms. Engine A's rate was at least 3 fps.")
+        inspection = dict(self.inspection, evidence=[dict(self.inspection["evidence"][0], text=text)])
+        span = next(iter(extraction_spans(inspection)))
+        base = dict(self.item, span_id=span, task="unknown", configuration="Engine A",
+                    baseline_value="unknown", baseline="unknown")
+        ratio = dict(base, metric="throughput", baseline="Engine B", result_value="2.5 times")
+        lower = dict(base, metric="rate", result_value="at least 3", unit="fps")
+        upper = dict(base, metric="latency", result_value="below 20", unit="ms")
+        for proposal in (ratio, lower, upper):
+            with self.subTest(proposal=proposal):
+                output = resolve_extraction([proposal], inspection)
+                self.assertEqual(len(output["results"]), 1)
+                self.assertEqual(directional_check(output["results"][0]), "not_applicable")
+        for proposal in (dict(ratio, baseline="Engine A"), dict(ratio, baseline_value="20"),
+                         dict(ratio, configuration="Engine B", baseline="Engine A"),
+                         dict(upper, unit="fps"), dict(upper, result_value="at least 3")):
+            with self.subTest(proposal=proposal):
+                self.assertEqual(resolve_extraction([proposal], inspection)["results"], [])

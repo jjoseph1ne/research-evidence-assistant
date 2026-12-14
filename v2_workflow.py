@@ -416,6 +416,7 @@ class V2Workflow:
                                         unit=explicit_unit(binding, tables), comparison=comparison_context(binding, table), cells={
                     check: table["rows"][binding[role + "_row_id"]][binding["value_column_id"]]
                     for check, role in (("baseline_mapping", "baseline"), ("result_mapping", "result"))
+                    if role + "_row_id" in binding
                 })
                 if (candidate["structured"]["unit"] == "not_reported"
                         and not has_external_unit_context(binding, tables)):

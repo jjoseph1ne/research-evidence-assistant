@@ -102,7 +102,37 @@ def table_index(html, inspection):
     return index
 
 
+CLASSIFICATION_SELECTORS = {"comparison_mode", "table_id", "subject_column_id", "value_column_id",
+                            "result_row_id", "result_cell_id"}
+
+
+def bind_classification(selection, index, subject):
+    if set(selection) != CLASSIFICATION_SELECTORS or not all(isinstance(v, str) for v in selection.values()):
+        raise ValueError("Expected qualitative table cell selection")
+    try:
+        table = index[selection["table_id"]]
+        row = table["rows"][selection["result_row_id"]]
+        column = selection["value_column_id"]
+        subject_col = selection["subject_column_id"]
+        label, cell = row[subject_col]["text"], row[column]
+        header = table["columns"][column]
+    except KeyError as exc:
+        raise ValueError("Unknown table, row or column ID") from exc
+    if (subject_col != "c0" or column == subject_col or not label or not header
+            or cell["id"] != selection["result_cell_id"] or not re.search(r"[A-Za-z]", cell["text"])
+            or re.match(r"^[+-]?(?:\d|[<>≥≤])", cell["text"])
+            or any(cell.get(k, 1) != 1 for k in ("rowspan", "colspan"))
+            or (subject != "unknown" and label.casefold() != subject.casefold())):
+        raise ValueError("Cell does not bind a qualitative classification to the selected subject and column")
+    source = table["source"]
+    return dict(metric=header, task=label, configuration=cell["text"], baseline="unknown",
+                baseline_value="unknown", result_value="unknown", unit="not_reported",
+                source_id=source["id"], quote=source["text"])
+
+
 def bind_table(selection, index, subject="unknown"):
+    if selection.get("comparison_mode") == "classification":
+        return bind_classification(selection, index, subject)
     cross = selection.get("comparison_mode") == "cross_configuration"
     expected = CONFIG_SELECTORS if cross else SELECTORS
     if set(selection) != expected or any(not isinstance(v, str) for k, v in selection.items() if k != "fixed_column_ids"):

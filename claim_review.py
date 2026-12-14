@@ -9,7 +9,7 @@ import json
 import re
 from decimal import Decimal
 from generic_planning import strict_json
-from structured_claims import FIELDS, NUMBER, validate_results
+from structured_claims import FIELDS, NUMBER, qualified_value, validate_results
 from evidence_coverage import HYBRID_VERSIONS, inspect_evidence
 
 CHECKS = ('metric', 'baseline_mapping', 'result_mapping', 'task_scope', 'unit', 'question_relevance')
@@ -39,7 +39,7 @@ def reconstruct_bundle(bundle, rows, source, paper, *, context=None, retrieval_v
 
 def directional_check(claim):
     """Flag reversed values only for one explicit, matching from X to Y phrase."""
-    if claim["baseline_value"] == "unknown" or claim["result_value"] == "unknown":
+    if claim["baseline_value"] == "unknown" or not NUMBER.fullmatch(claim["result_value"]):
         return "not_applicable"
     matches = PAIR.findall(claim['quote'])
     if len(matches) != 1:
@@ -74,6 +74,8 @@ def review_context(question, claim, rows, source, *, version="lexical_v1", selec
 
 def inapplicable_checks(candidate):
     checks = set()
+    if qualified_value(candidate["result_value"]) == "ratio":
+        checks.add("unit")
     if candidate['baseline'] == candidate['baseline_value'] == 'unknown':
         checks.add('baseline_mapping')
         if candidate['result_value'] == 'unknown':

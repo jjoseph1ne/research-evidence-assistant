@@ -222,3 +222,36 @@ class TableExtractionTests(unittest.TestCase):
                       dict(result_row_id="r4", result_cell_id="r4:c3"),
                       dict(fixed_column_ids=["c1", "c2"])):
             self.assertFalse(resolve_extraction([selection | wrong], inspection, tables=tables)["results"])
+
+    def test_qualitative_classification_uses_exact_subject_and_cell(self):
+        import hashlib
+        from structured_claims import extract_results
+        import json
+
+        html = """<table id="S4.T1"><caption>Table 1: Roles</caption>
+        <tr><th>Area</th><th>Training role</th><th>Audit role</th></tr>
+        <tr><td>Images</td><td>Calibration</td><td>Validation</td></tr>
+        <tr><td>Audio</td><td>Adaptation</td><td>External review</td></tr></table>"""
+        parser = Tables()
+        parser.feed(html)
+        text = parser.rows[0][1]
+        item = dict(self.inspection["evidence"][0], text=text,
+                    artifact_text_sha256=hashlib.sha256(text.encode()).hexdigest())
+        inspection = dict(self.inspection, question="What audit role does Images have?", evidence=[item])
+        tables = table_index(html, inspection)
+        selection = dict(table_id=next(iter(tables)), comparison_mode="classification",
+                         subject_column_id="c0", value_column_id="c2", result_row_id="r1",
+                         result_cell_id="r1:c2")
+        def reply(messages, _):
+            self.assertIn("comparison_mode=classification", messages[0]["content"])
+            return {"content": json.dumps([selection])}
+
+        output = extract_results(inspection, "offline", reply, span_protocol=True, table_html=html,
+                                 intent={"subject": "Images"})
+        self.assertEqual(output["results"][0]["configuration"], "Validation")
+        self.assertEqual(output["results"][0]["metric"], "Audit role")
+        self.assertEqual(output["results"][0]["unit"], "not_reported")
+        for change in ({"result_cell_id": "r1:c1"}, {"result_row_id": "r2", "result_cell_id": "r2:c2"},
+                       {"unit": "ms"}):
+            self.assertFalse(resolve_extraction([selection | change], inspection,
+                                                intent={"subject": "Images"}, tables=tables)["results"])

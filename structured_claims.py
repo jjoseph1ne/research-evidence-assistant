@@ -13,6 +13,35 @@ FIELDS = {'metric','baseline','configuration','task','baseline_value','result_va
 EMPTY_REASONS = {'evidence_missing', 'scope_mismatch', 'evidence_conflict', 'ambiguous_scope', 'none'}
 
 
+RATIO = re.compile(rf"{NUMBER.pattern}\s*(?:×|times)", re.I)
+BOUND = re.compile(rf"(?:>=|<=|[<>≥≤]|above |below |at least |at most |exceeds? |more than |less than )({NUMBER.pattern})", re.I)
+
+
+def qualified_value(value):
+    return "ratio" if RATIO.fullmatch(value) else "bound" if BOUND.fullmatch(value) else None
+
+
+def validate_qualified_value(item, quote, kind):
+    value = re.escape(item["result_value"])
+    quantity = r"(?<![\w.+-])" + value + r"(?![\w.]|\s*\()"
+    if item["configuration"] == "unknown" or item["metric"] == "unknown":
+        raise ValueError("Qualified values require a named subject and metric")
+    subject_metric = r"(?<![\w-])" + re.escape(item["configuration"]) + r"['’]s\s+" + re.escape(item["metric"])
+    if kind == "ratio":
+        if (item["baseline"] == "unknown" or item["unit"] != "not_reported"
+                or item["baseline"].casefold() == item["configuration"].casefold()
+                or not re.search(subject_metric + r"\s+(?:is|was)\s+" + quantity
+                                 + r"\s+(?:that of|as high as)\s+" + re.escape(item["baseline"])
+                                 + r"(?=\s*(?:[.,;]|$))", quote, re.I)):
+            raise ValueError("Ratio must bind the named subject, metric and comparator in source")
+    else:
+        unit = item["unit"]
+        if (item["baseline"] != "unknown" or unit == "not_reported"
+                or not re.search(subject_metric + r"\s+(?:(?:is|was)\s+)?" + quantity
+                                 + r"\s*" + re.escape(unit) + r"(?=\s*(?:[.,;]|$))", quote, re.I)):
+            raise ValueError("Bound must bind the named subject, metric and printed unit in source")
+
+
 def legacy_empty_reason(reasons):
     # Historical reason codes are inferred, never represented as model output.
     text = ' '.join(reasons).casefold()
@@ -44,8 +73,13 @@ def validate_results(response, inspection, *, verified_table_units=()):
         quote=item['quote']
         if not src or quote not in src['text']:
             raise ValueError('Quote absent from actual evidence')
+        kind = qualified_value(item['result_value'])
+        if kind:
+            if src.get('kind') == 'table' or item['baseline_value'] != 'unknown':
+                raise ValueError("Qualified values require prose evidence and no invented baseline value")
+            validate_qualified_value(item, quote, kind)
         single = item['baseline'] == item['baseline_value'] == 'unknown'
-        if (item['baseline']=='unknown' or item['baseline_value']=='unknown') and not single:
+        if (item['baseline']=='unknown' or item['baseline_value']=='unknown') and not single and kind != 'ratio':
             raise ValueError('Partial comparator is unsupported')
         if not single and (item['metric']=='unknown' or item['configuration']=='unknown'):
             raise ValueError('Paired comparisons require anchored metric and configuration')
@@ -61,7 +95,7 @@ def validate_results(response, inspection, *, verified_table_units=()):
             raise ValueError('Unit absent from quote')
         for field in ('baseline_value','result_value'):
             value=item[field]
-            if single and value=='unknown':
+            if ((single or kind == 'ratio') and value == 'unknown') or (field == 'result_value' and kind):
                 continue
             if not NUMBER.fullmatch(value) or not re.search(r'(?<![\w.+-])'+re.escape(value)+r'(?![\w]|\.\d)',quote):
                 raise ValueError('Numeric value absent from quote')
@@ -188,7 +222,7 @@ def candidate_selector_errors(item, spans, required_subject):
         value = item[field]
         if not isinstance(value, str) or not value.strip():
             errors.append("Invalid field locator: " + field)
-        elif field in {"baseline_value", "result_value"} and value != "unknown" and not NUMBER.fullmatch(value):
+        elif field in {"baseline_value", "result_value"} and value != "unknown" and not NUMBER.fullmatch(value) and not (field == "result_value" and qualified_value(value)):
             errors.append("Expected a single numeric value: " + field)
         elif value != "unknown" and not (field == "unit" and value == "not_reported") and value.casefold() not in text:
             errors.append("Field locator not in original span: " + field)
@@ -233,6 +267,10 @@ def extraction_messages(inspection, intent=None, *, tables=None):
         'Use unknown for unstated task or non-applicable comparison fields; standalone findings have both baseline fields unknown. '
         'Qualitative findings use result_value=unknown and select a literal subject for configuration. '
         'Use unit=not_reported when absent. Preserve all numerical comparator bindings. '
+        'For prose ratios use the exact multiplier expression in result_value, a named baseline, '
+        'baseline_value=unknown and unit=not_reported. The source must explicitly say the subject’s '
+        'metric is X times that of the comparator. For prose bounds use the printed operator and '
+        'number in result_value, the printed unit separately, and both baseline fields unknown. '
         'Use empty_reason=none for results; otherwise give evidence_missing, scope_mismatch, evidence_conflict, or ambiguous_scope. '
         'At most three results. Never approve a finding.'
     )
@@ -254,6 +292,8 @@ def extraction_messages(inspection, intent=None, *, tables=None):
             'comparison_mode=cross_configuration and fixed_column_ids (array of column IDs). '
             'List the conditions the question holds fixed. The group column labels the configurations. '
             'The program reads the comparison labels, dataset header, values and units directly. '
+            'For qualitative classification use comparison_mode=classification with table_id, '
+            'subject_column_id, value_column_id, result_row_id and result_cell_id only. '
             'Use literal span selectors only for prose. '
         )
     spans = extraction_spans(inspection)
