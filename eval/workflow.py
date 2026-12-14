@@ -2,9 +2,21 @@
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 from eval.retrieval_recall import load_snapshot
 from v2_workflow import V2Store, V2Workflow
+
+
+def review_output_mode(transport):
+    """Use verified schema for new Virginia Qwen recordings; preserve historical replay."""
+    cfg = transport.config
+    if "review_output" in cfg:
+        return cfg["review_output"]
+    hostname = (urlsplit(cfg["endpoint"]).hostname or "").lower()
+    if transport.record_workflow and cfg["model"] == "qwen4-max" and hostname.endswith(".us-east-1.maas.aliyuncs.com"):
+        return "json_schema"
+    return "json_object"
 
 
 def run_workflow(dataset, labels, transport, version, snapshots):
@@ -40,7 +52,8 @@ def run_workflow(dataset, labels, transport, version, snapshots):
                                           api_key=api_key, span_protocol=True, intent=task.get("intent"))
                 if extraction.get("candidate_count"):
                     reviews = flow.review(rid, consent=True, request_fn=transport,
-                                          api_key=api_key, citation_protocol="span_v1")["results"]
+                                          api_key=api_key, citation_protocol="span_v1",
+                                          review_output=review_output_mode(transport))["results"]
                     prediction = {"findings": [r["claim_id"] for r in reviews
                                                if r["review_status"] == "model_supported_pending_human"]}
                     if reviews and all(r["review_status"] == "review_unavailable" for r in reviews):

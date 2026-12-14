@@ -42,3 +42,19 @@ to 64 KiB of credential-redacted response text in transport events.
 
 The proposed live probe uses P02's recorded extraction and one Virginia
 Qwen Max review, with a USD 0.11 reservation ceiling and no retry.
+
+## Virginia strict-schema confirmation (2026-12-13)
+
+On the pushed `1d8727c` implementation, three recorded extraction replies were
+replayed and exactly one live audit was sent for each P02, DEV-MIX and DEV-CELL.
+All three replies matched the request-specific schema and passed the existing
+program validation. P02 and DEV-CELL were `model_supported_pending_human`;
+DEV-MIX was `uncertain_requires_review`: the model identified the unit conflict
+and the review retained it for human review. This result establishes the
+observed behavior of these three cases, not general model accuracy.
+
+For new workflow recordings of `qwen4-max` on a Virginia Aliyun workspace,
+strict schema is the default audit format. Historical replay and other providers
+keep `json_object` by default; set `review_output` explicitly in the evaluation
+config to choose either mode, including when replaying a strict recording.
+The default application DeepSeek transport retains its existing behavior.
