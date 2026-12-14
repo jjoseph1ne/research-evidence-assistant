@@ -29,3 +29,16 @@ Proposed next recording: replay the three extractions and dispatch at most
 three Virginia Qwen Max audits, one per case, no retries, USD 0.65 reserved
 ceiling. Preserve new failures and freeze code while recording. Previously
 frozen independent papers are outside this run.
+
+## Optional strict schema probe
+
+Pass `review_output="json_schema"` to `V2Workflow.review` with a single-call
+`eval.transports.Transport`. The schema enumerates the six check names and the
+Span IDs supplied for that request. Raw responses are validated against the
+schema before the existing evidence and cell checks. The default transport
+still uses JSON object mode and retains existing replay fingerprints.
+The strict path does not retry or fall back. HTTP errors record status and up
+to 64 KiB of credential-redacted response text in transport events.
+
+The proposed live probe uses P02's recorded extraction and one Virginia
+Qwen Max review, with a USD 0.11 reservation ceiling and no retry.

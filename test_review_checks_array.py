@@ -52,3 +52,18 @@ class ReviewChecksArrayTests(unittest.TestCase):
         self.items[0]["span_id"] = "S4.T1:cell:r1:c2"
         with self.assertRaisesRegex(ValueError, "Span not in frozen review context"):
             exact_citations(normalize_named_checks(self.items, CHECKS), self.spans)
+
+    def test_strict_schema_names_and_evidence_enum(self):
+        from claim_review import matches_review_schema, review_schema
+
+        schema = review_schema(self.spans, {"unit"})
+        fields = schema["properties"]["checks"]
+        self.assertEqual(set(fields["required"]), set(CHECKS))
+        for name, check in fields["properties"].items():
+            self.assertEqual(set(check["properties"]["span_id"]["enum"]), {*self.spans, ""})
+            self.assertEqual("not_applicable" in check["properties"]["status"]["enum"], name == "unit")
+        normalized = normalize_named_checks({"checks": self.items, "conflicts": []}, CHECKS)
+        self.assertTrue(matches_review_schema(normalized, schema))
+        self.assertFalse(matches_review_schema({"checks": self.items, "conflicts": []}, schema))
+        normalized["checks"]["metric"]["span_id"] = "S4.T1:cell:r1:c2"
+        self.assertFalse(matches_review_schema(normalized, schema))

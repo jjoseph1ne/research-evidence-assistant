@@ -376,7 +376,7 @@ class V2Workflow:
                                           item["quote"], [e for e in inspection["evidence"] if e["kind"] == "table"]) else [])
                                   ]})
 
-    def review(self, run_id, *, consent=False, request_fn=None, api_key=None, max_claims=3, citation_protocol="span_v1"):
+    def review(self, run_id, *, consent=False, request_fn=None, api_key=None, max_claims=3, citation_protocol="span_v1", review_output="json_object"):
         if consent is not True or request_fn is None or not api_key:
             raise ValueError("Separate paid review consent and transport required")
         if type(max_claims) is not int or not 1 <= max_claims <= 3:
@@ -418,7 +418,7 @@ class V2Workflow:
                                run["paper_id"], api_key, request_fn, max_claims, context=self._context(run, rows),
                                artifact=run["artifact_sha256"] if citation_protocol == "span_v1" else None,
                                retrieval_version=run["configuration"].get("resolved_retrieval", run["configuration"]["retrieval"]),
-                               verified_unitless_claim_ids=verified_unitless_claim_ids, table_annotations=annotations)
+                               verified_unitless_claim_ids=verified_unitless_claim_ids, table_annotations=annotations, review_output=review_output)
         run["consents"].append({"type": "paid_review", "at": now(), "max_calls": max_claims})
         by_id = {x["claim"]["claim_id"]: x for x in indexed}
         for result in output["results"]:

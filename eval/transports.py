@@ -5,6 +5,7 @@ import math
 from time import monotonic
 from tempfile import NamedTemporaryFile
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
@@ -45,10 +46,10 @@ class Transport:
         self.reserved_usd = 0
         self.prompt_hashes = []
 
-    def __call__(self, messages, api_key):
+    def __call__(self, messages, api_key, *, response_format=None):
         cfg = self.config
         payload = dict(model=cfg["model"], messages=messages, max_tokens=cfg["max_tokens"],
-                       response_format={"type": "json_object"})
+                       response_format=response_format if response_format is not None else {"type": "json_object"})
         for option in ("enable_thinking", "thinking"):
             if option in cfg:
                 payload[option] = cfg[option]
@@ -89,6 +90,8 @@ class Transport:
         self.events.append(event)
         try:
             with build_opener(NoRedirect()).open(request, timeout=60) as response:
+                if response_format is not None:
+                    event["http_status"] = response.status
                 parsed = json.loads(response.read(1_000_000))
             choice = parsed["choices"][0]
             reply = {
@@ -108,6 +111,9 @@ class Transport:
             if reply["finish_reason"] != "stop":
                 raise RuntimeError("Incomplete model output")
             return reply
+        except HTTPError as exc:
+            event.update(http_status=exc.code, error_body=exc.read(65536).decode("utf-8", errors="replace").replace(api_key, "[redacted]"))
+            raise
         except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
             event["error"] = type(exc).__name__
             raise
