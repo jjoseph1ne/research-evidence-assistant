@@ -54,6 +54,21 @@ At four results per bucket, the four-paper retrieval holdout yielded **11/18** a
 
 New local runs use versioned retrieval. Existing snapshots are checked against known legacy rankers before reuse. Human reviewers can resolve objections with an audit trail. Confirmed objections block export, and a deterministic direction reversal requires confirmation or a revised claim. Camera and time control remain the supported automatic discovery topics.
 
+## Independent acceptance (December 2026)
+
+On 2026-12-14, the four papers in the [independent snapshot commitments](eval/independent-snapshots.sha256) (Gemma, DeepSeek-V2, Llama 3, Tülu 3) were evaluated once against a frozen dataset and rubric at commit `f84de0d`, using `hybrid_v2` retrieval and Virginia Qwen Max. The run made 5 live requests at an estimated cost of $0.06.
+
+| Measure | Result |
+| --- | --- |
+| Annotated anchors retrieved | 5/5 |
+| Required conclusions covered in drafts | 2/10 |
+| Draft claim precision | 1/1 (one emitted claim) |
+| Model-supported candidates | 0 |
+
+Retrieval found every annotated table or passage, but extraction and review did not turn that evidence into supported findings. An offline root-cause review traced the failures to merged table headers the parser could not index, the absence of ratio, bound and configuration-comparison claim shapes, the absence of a text-cell selection shape, and a review-reason length limit applied by the validator but not by the schema. Desk grades follow the frozen rubric; independent human grading has not taken place.
+
+Commits `e70b05e` and `cb70ed0` address these causes. Because those fixes were designed after this result, the four papers are no longer an independent test set. They are kept as a published baseline and regression reference. Any future claim of independent performance requires a new, paper-disjoint set frozen before evaluation.
+
 ## Known limitations
 
 - The historical workflow missed 12 of 20 annotated task anchors. Two open tasks emitted no candidates.
@@ -62,7 +77,7 @@ New local runs use versioned retrieval. Existing snapshots are checked against k
 
 ## Roadmap
 
-Use the four reserved papers for future independent model evaluation and measure human review time before making any productivity claims.
+Freeze a new, paper-disjoint evaluation set at the `eval-freeze-1` baseline, run it once, and report the result as-is. Measure human review time before making any productivity claims.
 
 See [deployment notes](DEPLOYMENT.md) for hosting and safety boundaries.
 
@@ -74,8 +89,7 @@ The application currently uses lexical retrieval (BM25 and character trigrams).
 Embedding-based retrieval is available only through the offline evaluator.
 The optional `hybrid_v3` ranker preserves the strongest positive body-text BM25
 match in each paragraph bucket. The default `hybrid_v2` and saved snapshots retain
-their existing ranking. The [new paper snapshot commitments](eval/independent-snapshots.sha256)
-are reserved for future independent evaluation.
+their existing ranking.
 
 ### Review formats
 
